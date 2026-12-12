@@ -32,3 +32,19 @@ not be promoted to production to make it publicly accessible.
 To reject an experiment, leave the feature branch unmerged. Production stays on
 `main`. To roll back a released change, revert its release commit(s) on `main`
 and push; preserve user vocabulary and avoid destructive database rollbacks.
+
+## Pronunciation experiment
+
+Branch: `feature/pronunciation`, based on the verified production release
+`52d4a86`. This starts from the released application; pronunciation playback is
+not implemented yet. Pushes to this branch update its Vercel Preview only.
+
+Empty guest libraries get “Mandarin · sample set” with twenty words, so testers
+can use the site without accounts, database credentials or importing a file.
+Existing guest libraries and signed-in libraries are never replaced. The sample
+is enabled only in Vercel Preview on the approved experiment branches, never in
+Production. Preview changes must be explicitly merged into `main` to go live.
+
+See [PRONUNCIATION.md](PRONUNCIATION.md) for the initial integration and validation
+plan. Discarding the branch leaves the live application unchanged; there are no
+pronunciation schema changes or database migrations to undo.

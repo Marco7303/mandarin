@@ -1,9 +1,9 @@
 import { makeEntry } from './core';
 
-// Explicitly limited to this experiment. A database outage must never seed an
+// Explicitly limited to approved experiment branches. A database outage must never seed an
 // account library or make the live app appear to have lost its vocabulary.
-export function isWritingPreview(environment?: string, branch?: string) {
-    return environment === 'preview' && branch === 'feature/writing-practice';
+export function isSamplePreview(environment?: string, branch?: string) {
+    return environment === 'preview' && (branch === 'feature/writing-practice' || branch === 'feature/pronunciation');
 }
 export function needsPreviewSample(enabled: boolean, owner: string, setCount: number, entryCount: number) {
     return enabled && owner === 'guest' && setCount === 0 && entryCount === 0;
@@ -20,7 +20,7 @@ export function createPreviewSample() {
     ];
     return {
         folder: { id: folderId, name: 'Preview samples' },
-        set: { id: setId, folderId, name: 'Writing practice · sample set' },
+        set: { id: setId, folderId, name: 'Mandarin · sample set' },
         entries: words.map(([traditional, pinyin, english], i) => makeEntry({ id: `${setId}-${i + 1}`, traditional, pinyin, english }, setId)),
     };
 }

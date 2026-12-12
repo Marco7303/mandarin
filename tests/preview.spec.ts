@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { installExistingLibrary } from './library-fixture';
 
-test('empty writing preview gets a persistent sample and can immediately practise', async ({ page }) => {
+test('empty experiment preview gets a persistent sample and can immediately practise', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.set-open')).toContainText('Writing practice · sample set');
+    await expect(page.locator('.set-open')).toContainText('Mandarin · sample set');
     await page.getByRole('button', { name: 'Study cards', exact: true }).click();
     await page.getByRole('button', { name: 'Writing', exact: true }).click();
     await page.getByRole('button', { name: 'Start writing', exact: true }).click();
@@ -17,7 +17,7 @@ test('empty writing preview gets a persistent sample and can immediately practis
 test('a previously saved empty preview library also receives the sample', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('mori-v2:guest', JSON.stringify({ state: { folders: [], sets: [], entries: [], progress: {}, stars: {} }, pending: false, baseRevision: null })));
     await page.goto('/');
-    await expect(page.locator('.set-open')).toContainText('Writing practice · sample set');
+    await expect(page.locator('.set-open')).toContainText('Mandarin · sample set');
 });
 
 test('existing preview vocabulary is preserved without adding samples', async ({ page }) => {

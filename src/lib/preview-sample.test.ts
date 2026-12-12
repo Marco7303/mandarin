@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { createPreviewSample, isWritingPreview, needsPreviewSample } from './preview-sample';
+import { createPreviewSample, isSamplePreview, needsPreviewSample } from './preview-sample';
 import { CHARACTER_DATA_VERSION } from './character-data-version';
 import { writingCharacters } from './writing';
 
 describe('preview sample library', () => {
-    it('only enables the writing experiment preview, never production or other branches', () => {
-        expect(isWritingPreview('preview', 'feature/writing-practice')).toBe(true);
-        for (const env of ['production', 'development', undefined]) expect(isWritingPreview(env, 'feature/writing-practice')).toBe(false);
-        expect(isWritingPreview('preview', 'main')).toBe(false);
-        expect(isWritingPreview('preview')).toBe(false);
+    it('only enables approved experiment previews, never production or unrelated branches', () => {
+        expect(isSamplePreview('preview', 'feature/writing-practice')).toBe(true);
+        expect(isSamplePreview('preview', 'feature/pronunciation')).toBe(true);
+        for (const branch of ['feature/writing-practice', 'feature/pronunciation']) {
+            for (const env of ['production', 'development', undefined]) expect(isSamplePreview(env, branch)).toBe(false);
+        }
+        expect(isSamplePreview('preview', 'feature/unrelated')).toBe(false);
+        expect(isSamplePreview('preview', 'main')).toBe(false);
+        expect(isSamplePreview('preview')).toBe(false);
     });
     it('only fills empty guest libraries, including previously saved empty libraries', () => {
         expect(needsPreviewSample(true, 'guest', 0, 0)).toBe(true);
