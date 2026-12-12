@@ -21,6 +21,7 @@ type Folder = {
     archived?: boolean;
 };
 type Set = {
+    lastUsedAt?: string;
     sourceShareId?: string;
     id: string;
     folderId: string;
@@ -398,6 +399,15 @@ export default function MandarinApp({ shareId, previewDemo = false }: { shareId?
     const activeSets=data.sets.filter(s=>!s.archived&&!data.folders.find(f=>f.id===s.folderId)?.archived);
     const sets = data.sets.filter(s => showArchived ? (!!s.archived || !!data.folders.find(f => f.id === s.folderId)?.archived) : !s.archived && !data.folders.find(f => f.id === s.folderId)?.archived);
     const folders = data.folders.filter(f => !f.archived);
+    const setRecency = new Map(activeSets.map(s => [s.id, Date.parse(s.lastUsedAt || '') || 0]));
+    for (const entry of entries) {
+        if (!setRecency.has(entry.setId)) continue;
+        for (const direction of directions) {
+            const reviewed = Date.parse(data.progress[key(entry.id, direction)]?.lastReviewed || '') || 0;
+            setRecency.set(entry.setId, Math.max(setRecency.get(entry.setId)!, reviewed));
+        }
+    }
+    const recentSets = [...activeSets].sort((a, b) => setRecency.get(b.id)! - setRecency.get(a.id)!).slice(0, 3);
     const selectedEntries = entries.filter(e => selectedSets.includes(e.setId));
     const activeSet = data.sets.find(s => s.id === selectedSets[0]);
     const current = queue[index];
@@ -409,14 +419,27 @@ export default function MandarinApp({ shareId, previewDemo = false }: { shareId?
     const notify = (message: string) => setToast(message);
     const update = (fn: (previous: State) => State) => setData(fn);
     function navigate(next: Screen) { if (next !== 'shared') window.history.replaceState(null, '', next === 'explore' ? '/explore' : '/'); setScreen(next); setMenu(null); setQuery(''); window.scrollTo(0, 0); }
-    function openSet(id: string) { setSelectedSets([id]); navigate('detail'); }
+    function markSetsUsed(ids: string[]) {
+        const lastUsedAt = new Date().toISOString();
+        update(d => ({ ...d, sets: d.sets.map(s => ids.includes(s.id) ? { ...s, lastUsedAt } : s) }));
+    }
+    function openSet(id: string) { markSetsUsed([id]); setSelectedSets([id]); navigate('detail'); }
     function setup(ids = selectedSets, filter = 'Learning') { setSelectedSets(ids);
         update(d => ({ ...d, preferences: { ...d.preferences, filter, ...(filter === 'Starred' ? { prompt: 'mixed' as const } : {}) } })); navigate('setup'); }
+    function returnToStudyOverview() {
+        if (selectedSets.length === 1 && activeSet) {
+            navigate('detail');
+        } else {
+            setActiveFolder('all');
+            navigate('sets');
+        }
+    }
     function startWriting() {
         const batch = buildWritingQueue(selectedEntries, data.stars, {
             starred: writingStarred, amount: data.preferences.amount === 'All' ? 'all' : Number(data.preferences.amount), shuffle: data.preferences.order === 'Shuffle',
         });
         if (!batch.length) { notify('No Chinese words match. Choose another set or include all words.'); return; }
+        markSetsUsed(Array.from(new Set(batch.map(entry => entry.setId))));
         setWritingEntries(batch);
         navigate('writing');
     }
@@ -432,6 +455,7 @@ export default function MandarinApp({ shareId, previewDemo = false }: { shareId?
             notify(pref.filter === 'Learning' ? 'All learned for this front! Choose Learned or All to practise again.' : 'No cards match. Try a different filter.');
             return;
         }
+        markSetsUsed(Array.from(new Set(prompts.map(prompt => entries.find(entry => entry.id === prompt.entryId)!.setId))));
         setQueue(prompts);
         setSessionTotal(prompts.length);
         setIndex(0);
@@ -481,7 +505,7 @@ export default function MandarinApp({ shareId, previewDemo = false }: { shareId?
         answer(true); }; window.addEventListener('keydown', handler); return () => window.removeEventListener('keydown', handler); }, [screen, modal, answer, toggleAnswer]);
     function toggleStar(id: string, d: Direction) { update(s => ({ ...s, stars: { ...s.stars, [key(id, d)]: !s.stars[key(id, d)] } })); }
     function exportEntries(list: Entry[], name: string) { const blob = new Blob([exportCSV(list)], { type: 'text/csv;charset=utf-8' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `${name}.csv`; a.click(); URL.revokeObjectURL(url); setMenu(null); }
-    function duplicateSet(s: Set) { const id = uid(); update(d => ({ ...d, sets: [...d.sets, { ...s, sourceShareId: undefined, id, name: `${s.name} copy` }], entries: [...d.entries, ...entries.filter(e => e.setId === s.id).map(e => ({ ...e, id: uid(), setId: id }))] })); setMenu(null); notify('Set duplicated'); }
+    function duplicateSet(s: Set) { const id = uid(); update(d => ({ ...d, sets: [...d.sets, { ...s, sourceShareId: undefined, lastUsedAt: undefined, id, name: `${s.name} copy` }], entries: [...d.entries, ...entries.filter(e => e.setId === s.id).map(e => ({ ...e, id: uid(), setId: id }))] })); setMenu(null); notify('Set duplicated'); }
     function openShare(setId: string) { setSharingFolderId(''); setSharingSetId(setId); setMenu(null); setModal('share'); }
     function openFolderShare(folderId: string) { setSharingSetId(''); setSharingFolderId(folderId); setMenu(null); setModal('share'); }
     function openSharedFolder(id: string) {
@@ -576,7 +600,7 @@ export default function MandarinApp({ shareId, previewDemo = false }: { shareId?
         <div className="page-heading"><div><h1>Your study space</h1></div><span className="date-label">{new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', weekday: 'short' })}</span></div>
         <section className="daily-card"><div className="daily-copy"><h2>Study cards</h2><p>{!entries.length ? 'Create a set or add one from Explore to start studying.' : learning > 0 ? `${learning} words in Learning · ${labels[data.preferences.prompt]}` : 'All cards learned for the selected front.'}</p><button className="button primary" disabled={!entries.some(e => activeSets.some(s => s.id === e.setId))} onClick={() => setup(activeSets.map(s => s.id), 'Learning')}>Study cards <ArrowRight size={18}/></button></div><div className="daily-character" aria-hidden="true"><span lang="zh-Hant-TW">學</span><div><i />xué <i /></div><small>to learn</small></div></section>
         <div className="progress-strip"><div><span className="stat-icon"><BookOpen size={20}/></span><div><strong>{entries.length}</strong><span>words in your collection</span></div></div><div><span className="stat-icon"><Check size={20}/></span><div><strong>{reviewedToday}</strong><span>prompts reviewed today</span></div></div><div><span className="stat-icon"><Leaf size={20}/></span><div><strong>{learned}</strong><span>words learned</span></div></div></div>
-        <section className="sets-section"><div className="section-heading"><h2>Your study sets <span>{activeSets.length}</span></h2><button className="text-button" onClick={() => { setActiveFolder('all'); navigate('sets'); }}>View all <ArrowRight size={16}/></button></div><div className="set-grid">{data.sets.filter(s => !s.archived && !data.folders.find(f => f.id === s.folderId)?.archived).slice(0, 3).map((s, i) => <SetCard key={s.id} set={s} index={i}/>)}<button className="new-set-card" onClick={createSet}><span><Plus size={23}/></span><strong>Create a study set</strong></button></div></section>
+        <section className="sets-section"><div className="section-heading"><h2>Your study sets <span>{activeSets.length}</span></h2><button className="button secondary small" onClick={() => { setActiveFolder('all'); navigate('sets'); }}>View all <ArrowRight size={16}/></button></div>{recentSets.length > 0 ? <div className="set-grid">{recentSets.map((s, i) => <SetCard key={s.id} set={s} index={i}/>)}</div> : <p className="sets-empty">No study sets yet. Create one or add a set from Explore.</p>}<div className="sets-section-footer"><button className="text-button" aria-label="Create a study set" onClick={createSet}><Plus size={15}/>Create set</button></div></section>
         <button className="starred-banner" onClick={() => setup(activeSets.map(s => s.id), 'Starred')}><span className="starred-icon"><Star size={20}/></span><span><strong>Study starred cards</strong></span><span className="star-count">{starred} starred</span><ArrowRight size={19}/></button>
       </>}
       {screen === 'sets' && <>
@@ -609,14 +633,14 @@ export default function MandarinApp({ shareId, previewDemo = false }: { shareId?
         </>}
         <div className="form-two"><label>ORDER<select value={data.preferences.order} onChange={e => update(d => ({ ...d, preferences: { ...d.preferences, order: e.target.value } }))}>{['Original', 'Shuffle'].map(o => <option key={o}>{o}</option>)}</select></label><label>AMOUNT<select value={data.preferences.amount} onChange={e => update(d => ({ ...d, preferences: { ...d.preferences, amount: e.target.value } }))}>{['10', '20', '30', 'All'].map(o => <option key={o}>{o}</option>)}</select></label></div><button className="button primary full start-button" onClick={() => studyMode === 'writing' ? startWriting() : startSession()}>{studyMode === 'writing' ? 'Start writing' : 'Start studying'} <ArrowRight size={18}/></button><span className="setup-footnote">{studyMode === 'writing' ? 'Practise each character in the selected words. Writing results stay in this session; flashcard progress is unchanged.' : 'Know moves a card to Learned until you move it back or reset the set. Progress is separate for each front.'}</span></section></div>
       </>}
-      {screen === 'writing' && <WritingPractice entries={writingEntries} level={writingLevel} prompt={writingPrompt} onExit={() => navigate('setup')}/>}
+      {screen === 'writing' && <WritingPractice entries={writingEntries} level={writingLevel} prompt={writingPrompt} onExit={returnToStudyOverview}/>}
       {screen === 'session' && current && currentEntry && <div className="session"><div className="session-header"><button className="icon-button" aria-label="End session" onClick={() => { if (window.confirm('End this session? Your answers are already saved.'))
-                navigate('home'); }}><X size={21}/></button><span>{Math.min(index + 1, queue.length)} <span className="muted">/ {queue.length}</span></span><button className="icon-button" disabled={!answers.length} aria-label="Undo last answer" onClick={undo}><RotateCcw size={19}/></button></div><div className="session-track"><span style={{ width: `${index / queue.length * 100}%` }}/></div><div className="session-context">{data.sets.find(s => s.id === currentEntry.setId)?.name}<span>·</span>{labels[current.direction]}<button type="button" className="text-button session-shuffle" disabled={queue.length - index - 1 < 2} title="Shuffle the remaining cards in this session" onClick={shuffleRemaining}><Shuffle size={15}/>Shuffle</button></div>
+                returnToStudyOverview(); }}><X size={21}/></button><span>{Math.min(index + 1, queue.length)} <span className="muted">/ {queue.length}</span></span><button className="icon-button" disabled={!answers.length} aria-label="Undo last answer" onClick={undo}><RotateCcw size={19}/></button></div><div className="session-track"><span style={{ width: `${index / queue.length * 100}%` }}/></div><div className="session-context">{data.sets.find(s => s.id === currentEntry.setId)?.name}<span>·</span>{labels[current.direction]}<button type="button" className="text-button session-shuffle" disabled={queue.length - index - 1 < 2} title="Shuffle the remaining cards in this session" onClick={shuffleRemaining}><Shuffle size={15}/>Shuffle</button></div>
       <div className={cn('flashcard', revealed && 'revealed')} onTouchStart={e => { touchStart.current = e.touches[0].clientX; }} onTouchEnd={e => { if (touchStart.current === null)
                 return; const delta = e.changedTouches[0].clientX - touchStart.current; touchStart.current = null; if (revealed && Math.abs(delta) > 75)
                 answer(delta > 0); }}><div className="flashcard-top"><span>{labels[current.direction].toUpperCase()}</span><button className={cn('icon-button', data.stars[key(currentEntry.id, current.direction)] && 'is-starred')} aria-label={data.stars[key(currentEntry.id, current.direction)] ? 'Unstar prompt' : 'Star prompt'} onClick={() => toggleStar(currentEntry.id, current.direction)}><Star size={23} fill={data.stars[key(currentEntry.id, current.direction)] ? 'currentColor' : 'none'}/></button></div><button className="card-face" onClick={toggleAnswer} aria-expanded={revealed} aria-label={revealed ? 'Hide answer' : 'Reveal answer'}><span className={cn('card-prompt', current.direction === 'chinese' && 'chinese')} lang={current.direction === 'chinese' ? 'zh-Hant-TW' : 'en'}>{current.direction === 'chinese' ? currentEntry.traditional : current.direction === 'pinyin' ? currentEntry.pinyin : currentEntry.english}</span>{revealed ? <div className="card-answer">{current.direction !== 'chinese' && <span className="answer-chinese chinese" lang="zh-Hant-TW">{currentEntry.traditional}</span>}{current.direction !== 'pinyin' && <span className="answer-pinyin">{currentEntry.pinyin}</span>}{current.direction !== 'english' && <span className="answer-english">{currentEntry.english}</span>}</div> : <span className="tap-hint">Tap to reveal <span className="desktop-hint">· press space</span></span>}</button>{revealed && <CharacterExplorer key={currentEntry.id} word={currentEntry.traditional}/>}</div>
       <div className="answer-actions"><button className="button learning" disabled={!revealed} onClick={() => answer(false)}><ArrowLeft size={18}/>Still learning</button><button className="button primary" disabled={!revealed} onClick={() => answer(true)}>Know <Check size={20}/></button></div></div>}
-      {screen === 'result' && <div className="result"><div className="result-seal"><Check size={37}/></div><h1>Session complete</h1><div className="result-stats"><div><strong>{sessionTotal}</strong><span>Reviewed</span></div><div><strong>{answers.filter(a => a.correct).length}</strong><span>Learned</span></div><div><strong>{answers.filter(a => !a.correct).length}</strong><span>Still learning</span></div></div>{answers.some(a => !a.correct) && <button className="button secondary full" onClick={() => startSession(answers.filter(a => !a.correct).map(a => a.prompt))}><RotateCcw size={18}/>Review mistakes</button>}<button className="button primary full" onClick={() => navigate('home')}>Done <ArrowRight size={18}/></button><button className="text-button" onClick={undo}>Undo last answer</button></div>}
+      {screen === 'result' && <div className="result"><div className="result-seal"><Check size={37}/></div><h1>Session complete</h1><div className="result-stats"><div><strong>{sessionTotal}</strong><span>Reviewed</span></div><div><strong>{answers.filter(a => a.correct).length}</strong><span>Learned</span></div><div><strong>{answers.filter(a => !a.correct).length}</strong><span>Still learning</span></div></div>{answers.some(a => !a.correct) && <button className="button secondary full" onClick={() => startSession(answers.filter(a => !a.correct).map(a => a.prompt))}><RotateCcw size={18}/>Review mistakes</button>}<button className="button primary full" onClick={returnToStudyOverview}>Done <ArrowRight size={18}/></button><button className="text-button" onClick={undo}>Undo last answer</button></div>}
       {screen === 'settings' && <><div className="page-heading"><div><h1>Settings</h1></div></div><div className="settings-content"><section className="settings-section"><h2>Account & sync</h2><div className="settings-row"><div><strong>{email || 'Not signed in'}</strong><p>{email ? syncStatus : 'Sign in to sync across your devices.'}</p></div><button className="button secondary" disabled={authBusy || publicProfile.saving} onClick={() => { if (email)
             void logOut();
         else

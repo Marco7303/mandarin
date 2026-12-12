@@ -8,6 +8,10 @@ describe('cloud validation', () => {
         expect(snapshotSchema.safeParse({ ...state, progress: { 'e:chinese': progress } }).success).toBe(true);
         expect(snapshotSchema.safeParse({ ...state, progress: { 'e:chinese': { ...progress, nextReview: '2000-01-01T00:00:00.000Z' } } }).success).toBe(true);
     });
+    it('preserves set recency when syncing an existing library', () => {
+        const sets = [{ ...state.sets[0], lastUsedAt: '2026-12-11T12:00:00.000Z' }];
+        expect(snapshotSchema.parse({ ...state, sets }).sets).toEqual(sets);
+    });
     it('accepts a complete owned library snapshot', () => expect(snapshotSchema.safeParse(state).success).toBe(true));
     it('rejects broken folder ownership links', () => expect(snapshotSchema.safeParse({ ...state, folders: [] }).success).toBe(false));
     it('rejects duplicate entry identities', () => expect(snapshotSchema.safeParse({ ...state, entries: [...state.entries, ...state.entries] }).success).toBe(false));

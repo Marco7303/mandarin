@@ -164,7 +164,9 @@ test('create and edit vocabulary, aligned pronunciation, independent fronts and 
  expect(state.progress[entry.id+':chinese'].reviewCount).toBe(1);
  expect(state.progress[entry.id+':english']).toBeUndefined();
  await page.getByRole('button',{name:'Done',exact:true}).click();
- await page.getByRole('button',{name:'Study Test words',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Test words',exact:false})).toBeVisible();
+ await expect(page.locator('.word-row')).toHaveCount(1);
+ await page.getByRole('button',{name:'Study set',exact:true}).click();
  await page.getByRole('button',{name:'English',exact:true}).click();
  await page.getByRole('button',{name:'Start studying'}).click();
  await page.getByRole('button',{name:'Star prompt',exact:true}).click();
@@ -176,7 +178,9 @@ test('create and edit vocabulary, aligned pronunciation, independent fronts and 
  expect(state.stars[entry.id+':english']).toBe(true);
  expect(state.stars[entry.id+':chinese']).toBeUndefined();
  await page.getByRole('button',{name:'Done',exact:true}).click();
- await page.getByRole('button',{name:'Study Test words',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Test words',exact:false})).toBeVisible();
+ await expect(page.locator('.word-row')).toHaveCount(1);
+ await page.getByRole('button',{name:'Study set',exact:true}).click();
  await page.getByRole('button',{name:'Starred',exact:true}).click();
  await page.getByRole('button',{name:'Start studying'}).click();
  await expect(page.getByRole('button',{name:'Reveal answer'})).toContainText('student');
@@ -313,12 +317,13 @@ test('learned cards stay done; words and sets can be reset without losing stars'
  await page.keyboard.press('Space');await page.keyboard.press('ArrowLeft');
  await expect(page.getByRole('heading',{name:'Session complete'})).toBeVisible();
  await page.getByRole('button',{name:'Done',exact:true}).click();
- await page.reload();await page.getByRole('button',{name:'Study Unit 1',exact:true}).click();
+ await page.reload();await page.getByRole('button',{name:'Study set',exact:true}).click();
  await page.getByRole('button',{name:'Start studying'}).click();
  await expect(page.locator('.session-header')).toContainText('1 / 1');
  await page.keyboard.press('Space');await page.keyboard.press('ArrowRight');
  await page.getByRole('button',{name:'Done',exact:true}).click();
- await page.getByRole('button',{name:'Study Unit 1',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Unit 1',exact:false})).toBeVisible();
+ await page.getByRole('button',{name:'Study set',exact:true}).click();
  await page.getByRole('button',{name:'Start studying'}).click();
  await expect(page.getByRole('status')).toContainText('All learned for this front!');
  await page.getByRole('button',{name:'Learned',exact:true}).click();
@@ -330,7 +335,7 @@ test('learned cards stay done; words and sets can be reset without losing stars'
  expect(await page.evaluate(()=>Object.values(JSON.parse(localStorage.getItem('mori-v2:guest')!).state.progress).every((p)=> (p as {lastResult:string}).lastResult==='know'))).toBe(true);
  page.on('dialog',dialog=>dialog.accept());
  await page.getByRole('button',{name:'End session'}).click();
- await page.locator('.set-open').first().click();
+ await expect(page.getByRole('heading',{name:'Unit 1'})).toBeVisible();
  await page.getByRole('button',{name:/^Edit /}).first().click();
  await page.getByRole('button',{name:'Move back to Learning',exact:true}).click();
  await expect(page.getByText('Learning in all fronts.',{exact:true})).toBeVisible();
@@ -695,4 +700,76 @@ test('guests are prompted to sign in before publishing a folder', async ({ page 
  expect(published).toBe(0);
 });
 
+});
+
+
+test('study exit returns to the set and multi-set completion returns to the library', async ({page}) => {
+ await installExistingLibrary(page);
+ await page.goto('/');
+ await page.getByRole('button',{name:'Study Unit 1',exact:true}).click();
+ await page.getByRole('button',{name:'Start studying',exact:true}).click();
+ page.once('dialog', dialog => dialog.accept());
+ await page.getByRole('button',{name:'End session',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Unit 1'})).toBeVisible();
+ await expect(page.locator('.word-row').first()).toBeVisible();
+ await page.evaluate(() => {
+  const stored = JSON.parse(localStorage.getItem('mori-v2:guest')!);
+  const first = stored.state.entries[0];
+  stored.state.sets.push({id:'second-set',name:'Second set',folderId:'mandarin-class'});
+  stored.state.entries = [first,{...first,id:'second-word',setId:'second-set'}];
+  stored.state.preferences.amount = 'All';
+  localStorage.setItem('mori-v2:guest',JSON.stringify(stored));
+ });
+ await page.reload();
+ await page.locator('.sidebar').getByRole('button',{name:'Study',exact:true}).click();
+ await page.getByRole('button',{name:'Start studying',exact:true}).click();
+ for(let i=0;i<2;i++) {
+  await page.getByRole('button',{name:'Reveal answer',exact:true}).click();
+  await page.getByRole('button',{name:'Know',exact:true}).click();
+ }
+ await page.getByRole('button',{name:'Done',exact:true}).click();
+ await expect(page.locator('.set-open')).toHaveCount(2);
+ await expect(page.getByRole('heading',{name:'Your study space'})).toHaveCount(0);
+});
+
+
+test('home prioritises recent sets, remembers usage and keeps creation subtle', async ({page}) => {
+ await installExistingLibrary(page);
+ await page.goto('/');
+ await expect(page.getByRole('heading',{name:'Your study space'})).toBeVisible();
+ await page.evaluate(() => {
+  const stored = JSON.parse(localStorage.getItem('mori-v2:guest')!);
+  const entry = stored.state.entries[0];
+  stored.state.sets = ['Alpha','Beta','Gamma','Delta','Epsilon','Archived'].map((name,i) => ({
+   id: `s${i}`,name,folderId:'mandarin-class',archived:i===5,
+   ...(i===1 ? {lastUsedAt:'2026-12-02T12:00:00.000Z'} : {}),
+   ...(i===5 ? {lastUsedAt:'2099-01-01T12:00:00.000Z'} : {}),
+  }));
+  stored.state.entries = stored.state.sets.map((s: {id:string},i:number) => ({...entry,id:`e${i}`,setId:s.id}));
+  stored.state.progress = {'e2:chinese':{reviewCount:1,correctCount:1,incorrectCount:0,consecutiveCorrect:1,stage:1,lastResult:'know',lastReviewed:'2026-12-01T12:00:00.000Z'}};
+  localStorage.setItem('mori-v2:guest',JSON.stringify(stored));
+ });
+ await page.reload();
+ await expect(page.locator('.sets-section .set-open h3')).toHaveText(['Beta','Gamma','Alpha']);
+ await expect(page.locator('.new-set-card')).toHaveCount(0);
+ await expect(page.locator('.sets-section-footer').getByRole('button',{name:'Create a study set'})).toBeVisible();
+ await page.getByRole('button',{name:'View all',exact:true}).click();
+ await expect(page.locator('.set-open')).toHaveCount(5);
+ await page.locator('.set-open').filter({has:page.getByRole('heading',{name:'Delta',exact:true})}).click();
+ await page.locator('.sidebar').getByRole('button',{name:'Home',exact:true}).click();
+ await expect(page.locator('.sets-section .set-open h3')).toHaveText(['Delta','Beta','Gamma']);
+ await page.locator('.sidebar').getByRole('button',{name:'Study',exact:true}).click();
+ await page.locator('#study-set').selectOption('s4');
+ await page.getByRole('button',{name:'Start studying',exact:true}).click();
+ page.once('dialog', dialog => dialog.accept());
+ await page.getByRole('button',{name:'End session',exact:true}).click();
+ await page.locator('.sidebar').getByRole('button',{name:'Home',exact:true}).click();
+ await expect(page.locator('.sets-section .set-open h3')).toHaveText(['Epsilon','Delta','Beta']);
+ await page.reload();
+ await expect(page.locator('.sets-section .set-open h3')).toHaveText(['Epsilon','Delta','Beta']);
+ await page.screenshot({path:'/tmp/mori-recent-sets-desktop.png',fullPage:true});
+ await page.setViewportSize({width:390,height:844});
+ await expect(page.getByRole('button',{name:'View all',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:'/tmp/mori-recent-sets-mobile.png',fullPage:true});
 });
