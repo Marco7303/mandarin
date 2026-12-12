@@ -91,7 +91,8 @@ test('phone touch drawing, repeated characters, hint, retry, demonstration and s
     await page.getByRole('button', { name: 'Skip', exact: true }).click();
     await expect(page.locator('.result-stats')).toContainText('1Completed1With guidance1Skipped');
     await page.getByRole('button', { name: 'Done', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Study options' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Study set', exact: true })).toBeVisible();
+    await expect(page.locator('.word-row')).toHaveCount(1);
 });
 
 test('shuffles only selected twenty words and refresh returns safely to setup', async ({ page }) => {

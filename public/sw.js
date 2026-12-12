@@ -1,4 +1,4 @@
-const CACHE = 'mori-shell-v20';
+const CACHE = 'mori-shell-v21';
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);

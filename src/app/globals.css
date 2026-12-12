@@ -3004,3 +3004,17 @@ select {
   .writing-tools { gap:8px 14px; margin-bottom:14px; }
   .writing-session .session-header { margin-bottom:12px; }
 }
+
+.sets-section-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.sets-section-footer .text-button {
+  padding-inline: 4px;
+}
+.sets-empty {
+  padding: 24px 0 12px;
+  color: var(--muted, #748368);
+  font-size: 14px;
+}

@@ -2,7 +2,7 @@ import { z } from 'zod';
 const text = z.string().max(20000);
 const id = z.string().min(1).max(160);
 const folder = z.object({ id, name: z.string().min(1).max(200) }).passthrough();
-const set = z.object({ id, name: z.string().min(1).max(200), folderId: id }).passthrough();
+const set = z.object({ id, name: z.string().min(1).max(200), folderId: id, lastUsedAt: z.iso.datetime().optional() }).passthrough();
 const count = z.number().int().min(0).max(100000000);
 const progress = z.object({ reviewCount: count, correctCount: count, incorrectCount: count, consecutiveCorrect: count, stage: z.number().int().min(0).max(6), lastResult: z.enum(['know', 'learning']), lastReviewed: z.iso.datetime(), nextReview: z.iso.datetime().optional() });
 const promptKey = z.string().regex(/^.+:(chinese|pinyin|english)$/);
