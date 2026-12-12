@@ -105,8 +105,9 @@ test('public publishing lets an existing account choose a name, update visibilit
     });
     await signIn(page, 'existing@example.com');
     await expect(page.locator('.set-open').first()).toContainText('Existing account set');
-    const before = JSON.stringify(fixture.libraries.get('existing@example.com'));
     await page.locator('.set-open').first().click();
+    await expect.poll(() => (fixture.libraries.get('existing@example.com')!.state.sets as {lastUsedAt?: string}[])[0].lastUsedAt).toBeTruthy();
+    const before = JSON.stringify(fixture.libraries.get('existing@example.com'));
     await page.getByRole('button', { name: 'Share', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('radio', { name: /Anyone with the link/ })).toBeChecked();
@@ -275,7 +276,7 @@ test('legacy cloud progress becomes Learning and Learned, and reset syncs withou
     await expect.poll(() => (fixture.libraries.get('a@example.com')!.state.progress as Record<string,{lastResult:string}>)[entries[1].id+':chinese']?.lastResult).toBe('know');
     expect((fixture.libraries.get('a@example.com')!.state.progress as Record<string,object>)[entries[1].id+':chinese']).not.toHaveProperty('nextReview');
     await page.getByRole('button',{name:'Done',exact:true}).click();
-    await page.locator('.set-open').first().click();
+    await expect(page.getByRole('button',{name:'Study set',exact:true})).toBeVisible();
     page.once('dialog',dialog=>dialog.accept());
     await page.getByRole('button',{name:'Reset progress',exact:true}).click();
     await expect.poll(() => Object.keys(fixture.libraries.get('a@example.com')!.state.progress as object).length).toBe(0);

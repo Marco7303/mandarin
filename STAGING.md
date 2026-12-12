@@ -1,36 +1,34 @@
-# Writing practice preview
+# Production and preview deployments
 
-Branch: `feature/writing-practice`
+`main` is the production branch. Pushing it deploys the live Mori application.
+Feature branches deploy to Vercel Preview. Promote an experiment by merging its
+reviewed changes into `main`; keep preview-only sample data gated to Preview.
 
-Baseline: `7a7b357` (before any writing feature implementation).
+The Vercel build runs `node scripts/vercel-build.mjs`. In Production it runs
+`pnpm db:migrate` before `pnpm build` and stops if migration fails. In Preview it
+runs only `pnpm build`. Production credentials belong only to the Production
+environment; previews use browser storage and must not share the live database
+or auth project. Testing accounts later requires separate test services.
 
-This branch adds browser-based writing practice. Vercel deploys it to Preview;
-`main` remains the production branch. Push this branch to update the testing site.
+## Writing practice
 
-In Study options choose Writing, then Trace, Copy or Recall. Choose the word
-batch, prompt and order before starting. Checking runs on the learner’s device
-with Hanzi Writer 3.7.3 (MIT) and Mori’s existing licensed stroke paths. No AI
-service, per-stroke server requests or database migrations are involved.
+Writing practice is part of the application. Choose Writing in Study options,
+then Trace, Copy or Recall. Checking runs in the browser with Hanzi Writer and
+Mori's existing licensed stroke paths. Writing results are session-only and do
+not change flashcard progress. Unsupported characters can be skipped. Some
+Taiwan stroke-order variants differ from the supplied references.
 
-Writing results are session-only and do not change flashcard learned status.
-Unsupported characters can be skipped. Stroke checking follows the supplied
-reference; Taiwan stroke-order variants are not all covered. Test on real iOS
-and Android phones before promoting the feature. Offline practice needs its JS
-and selected stroke data to have loaded once online.
+The original `feature/writing-practice` preview seeds a twenty-word sample only
+for empty guest libraries. Existing libraries and production are never seeded.
+Offline practice needs its JavaScript and selected stroke data loaded once online.
 
-The preview has no auth or database environment variables. Test libraries and
-progress stay in the browser on the preview origin. Empty guest libraries
-(including previously saved empty libraries) automatically get “Writing practice ·
-sample set”: 20 words from simple strokes to 謝謝. It is saved locally and can be
-edited like any other set. Existing sets and words are never replaced. This is
-enabled only when VERCEL_ENV=preview and VERCEL_GIT_COMMIT_REF=feature/writing-practice;
-production and other branches still start empty. No Vercel configuration is needed.
-Import a spreadsheet or create your own sets as usual. Production accounts, cloud sync and community sharing
-are unavailable here.
+## Future experiments
 
-The preview build deliberately skips database migrations. Do not copy production
-credentials into Preview. Account testing requires separate test services.
+Create a feature branch from current `main`, push it, and share its public branch
+alias after verifying that a fresh visitor can open it without a Vercel account.
+Existing browser libraries stay scoped to their preview origin. A preview must
+not be promoted to production to make it publicly accessible.
 
-Discarding this branch leaves production unchanged. Before merging future
-feature changes, retain the production migration build command on `main` and
-exclude this preview-only setup from the merge.
+To reject an experiment, leave the feature branch unmerged. Production stays on
+`main`. To roll back a released change, revert its release commit(s) on `main`
+and push; preserve user vocabulary and avoid destructive database rollbacks.
