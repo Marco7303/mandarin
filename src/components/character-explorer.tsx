@@ -1,7 +1,7 @@
 'use client';
 
 import { CharacterPronunciation } from './pronunciation';
-import { contextualReadings } from '@/lib/pronunciation';
+import { contextualReadings, matchRecording, pronunciationCredits, readingsFor } from '@/lib/pronunciation';
 import type { Entry } from '@/lib/core';
 import { useEffect, useId, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Pause, Play, RotateCcw } from 'lucide-react';
@@ -25,18 +25,26 @@ export function CharacterExplorer({ word, pinyin, alignment, alignmentReview }: 
     return <details className="character-explorer" onToggle={event => setOpen(event.currentTarget.open)}
         onKeyDown={event => event.stopPropagation()} onTouchStart={event => event.stopPropagation()} onTouchEnd={event => event.stopPropagation()}>
         <summary><BookOpen size={15}/><span>Character details</span><ChevronDown size={15}/></summary>
-        {open && <CharacterBrowser key={word} characters={characters} readings={contextualReadings(word, pinyin, alignment, alignmentReview)}/>}
+        {open && <CharacterBrowser key={word} characters={characters} readings={contextualReadings(word, pinyin, alignment, alignmentReview)} recordingRegion={matchRecording(word, pinyin)?.region}/>}
     </details>;
 }
 
-function CharacterBrowser({ characters, readings }: { characters: string[]; readings: Map<string, string[]> }) {
+function CharacterBrowser({ characters, readings, recordingRegion }: {
+    characters: string[];
+    readings: Map<string, string[]>;
+    recordingRegion?: NonNullable<ReturnType<typeof matchRecording>>['region'];
+}) {
     const [selected, setSelected] = useState(characters[0]);
+    const hasRecordings = recordingRegion || readingsFor(selected).length > 0;
     return <div className="character-reference">
         <div className="character-picker" role="group" aria-label="Choose a character">
             {characters.map(character => <button type="button" key={character} className="chinese" lang="zh-Hant" aria-pressed={selected === character} aria-label={`Explore ${character}`} onClick={() => setSelected(character)}>{character}</button>)}
             {!characters.includes(selected) && <button type="button" className="chinese" lang="zh-Hant" aria-pressed="true" aria-label={`Explore ${selected}`}>{selected}</button>}
         </div>
         <CharacterEntry key={selected} character={selected} readings={readings.get(selected) ?? []} onSelect={setSelected}/>
+        {hasRecordings && <a className="pronunciation-caption character-recording-credit" href={pronunciationCredits} target="_blank" rel="noreferrer">
+            {recordingRegion === 'Mandarin' ? 'Recording sources' : 'Taiwan Mandarin recordings'}
+        </a>}
     </div>;
 }
 

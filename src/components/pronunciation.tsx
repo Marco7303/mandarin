@@ -115,7 +115,7 @@ export function WordPronunciation({ traditional, pinyin, flashcard = false }: {
             label={source.kind === 'device' ? 'Listen · device voice' : 'Listen'}/>
         {source.kind === 'device'
             ? <span className="pronunciation-caption">Reads the Chinese text. Tones may differ from the card.</span>
-            : <a className="pronunciation-caption" href={pronunciationCredits} target="_blank" rel="noreferrer">
+            : !flashcard && <a className="pronunciation-caption" href={pronunciationCredits} target="_blank" rel="noreferrer">
                 {source.region === 'Taiwan' ? 'Taiwan Mandarin recording' : 'Mandarin recording'}</a>}
     </div>;
 }
@@ -144,6 +144,5 @@ export function CharacterPronunciation({ character, readings }: { character: str
                     subject={`${character}, ${clip.pinyin}`} label={clip.pinyin}/>)}
             </div>}
         </details>}
-        {(current.some(reading => reading.clip) || open) && <a className="pronunciation-caption" href={pronunciationCredits} target="_blank" rel="noreferrer">Taiwan Mandarin recordings</a>}
     </div>;
 }

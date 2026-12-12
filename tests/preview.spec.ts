@@ -58,6 +58,10 @@ test('recorded audio stays behind reveal, is playable offline and leaves study p
     await page.getByRole('button', { name: 'Reveal answer', exact: true }).click();
     const listen = page.getByRole('button', { name: 'Listen to 一', exact: true });
     await expect(listen).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(page.locator('.flashcard-reference a[href="/pronunciation/credits.html"]')).toHaveCount(0);
+    await listen.hover();
+    await expect(listen).toHaveCSS('background-color', 'rgb(247, 249, 246)');
+    await expect(listen).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
     const recording = page.waitForResponse(response => response.url().endsWith('/yi1.mp3') && response.status() < 300);
     await listen.press('Enter');
     await recording;
@@ -65,6 +69,7 @@ test('recorded audio stays behind reveal, is playable offline and leaves study p
     await expect(page.locator('.session-header')).toContainText('1 / 20');
     await expect(listen).toHaveAttribute('aria-pressed', 'false');
     await page.getByText('Character details', { exact: true }).click();
+    await expect(page.getByRole('link', { name: 'Taiwan Mandarin recordings', exact: true })).toHaveAttribute('href', '/pronunciation/credits.html');
     const readings = page.getByRole('group', { name: 'Character pronunciation' });
     await expect(readings.getByRole('button', { name: 'Listen to 一, yī', exact: true })).toBeVisible();
     await expect(readings.getByRole('button', { name: 'Listen to 一, yì', exact: true })).toHaveCount(0);

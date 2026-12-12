@@ -3022,16 +3022,20 @@ select {
 .flashcard-reference { width: 100%; }
 .word-pronunciation { display: grid; justify-items: start; gap: 5px; }
 .flashcard-reference > .word-pronunciation { justify-items: center; margin: 0; padding: 0 20px 16px; text-align: center; }
-.flashcard-reference .listen-button {
+.flashcard-reference > .word-pronunciation .listen-button {
     border-color: transparent;
     background: transparent;
     color: #52674f;
     font-size: 12px;
     font-weight: 500;
 }
-.flashcard-reference .listen-button:hover,
-.flashcard-reference .listen-button[aria-pressed=true] { background: #edf3ea; }
-.flashcard-reference .listen-button svg { width: 15px; height: 15px; }
+.flashcard-reference > .word-pronunciation .listen-button:hover,
+.flashcard-reference > .word-pronunciation .listen-button:active,
+.flashcard-reference > .word-pronunciation .listen-button[aria-pressed=true] {
+    background: #f7f9f6;
+    border-color: transparent;
+}
+.flashcard-reference > .word-pronunciation .listen-button svg { width: 15px; height: 15px; }
 .character-pronunciation { display: grid; gap: 6px; margin-bottom: 17px; }
 .character-context { margin: 6px 0 0; color: #305843; }
 .character-context strong { font-size: 16px; font-weight: 600; }
@@ -3065,11 +3069,5 @@ select {
 .character-readings .listen-button { font-size: 16px; }
 .pronunciation-caption, .listen-message { font-size: 11px; color: #596e59; }
 a.pronunciation-caption { text-decoration: underline; text-underline-offset: 3px; }
-.flashcard-reference > .word-pronunciation > a.pronunciation-caption {
-    color: #747674;
-    font-style: italic;
-    text-decoration: none;
-}
-.flashcard-reference > .word-pronunciation > a.pronunciation-caption:hover,
-.flashcard-reference > .word-pronunciation > a.pronunciation-caption:focus-visible { text-decoration: underline; }
+.character-recording-credit { display: inline-block; margin-top: 8px; }
 .listen-message:not(:empty) { display: block; margin-top: 5px; }
