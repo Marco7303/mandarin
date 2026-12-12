@@ -67,6 +67,8 @@ test('recorded audio stays behind reveal, is playable offline and leaves study p
     await page.getByText('Character details', { exact: true }).click();
     const readings = page.getByRole('group', { name: 'Character pronunciation' });
     await expect(readings.getByRole('button', { name: 'Listen to 一, yī', exact: true })).toBeVisible();
+    await expect(readings.getByRole('button', { name: 'Listen to 一, yì', exact: true })).toHaveCount(0);
+    await readings.getByText('Other readings', { exact: true }).click();
     await expect(readings.getByRole('button', { name: 'Listen to 一, yì', exact: true })).toBeVisible();
     await expect(page.getByRole('img', { name: 'Stroke order for 一: 1 of 1 strokes' })).toBeVisible();
     await expect.poll(() => page.evaluate(async () =>
@@ -150,6 +152,19 @@ test('updates the existing sample once and shows word, sentence and unavailable 
     for (const text of ['銀行', '我今天想喝珍珠奶茶。']) {
         await reveal.click();
         await expect(page.getByRole('button', { name: `Listen to ${text}`, exact: true })).toHaveText('Listen · device voice');
+        if (text === '我今天想喝珍珠奶茶。') {
+            await page.getByText('Character details', { exact: true }).click();
+            await page.getByRole('button', { name: 'Explore 喝', exact: true }).click();
+            const reference = page.getByRole('article', { name: 'Character reference for 喝' });
+            await expect(reference.locator('header')).toContainText('drink');
+            await expect(reference.locator('header')).toContainText('hē On this card');
+            const readings = reference.getByRole('group', { name: 'Character pronunciation' });
+            await expect(readings.getByRole('button', { name: 'Listen to 喝, hē', exact: true })).toBeVisible();
+            await expect(readings.getByRole('button')).toHaveCount(1);
+            await readings.getByText('Other readings', { exact: true }).click();
+            await expect(readings.getByRole('button', { name: 'Listen to 喝, hè', exact: true })).toBeVisible();
+            await expect(readings.getByRole('button', { name: 'Listen to 喝, yè', exact: true })).toBeVisible();
+        }
         await page.getByRole('button', { name: 'Still learning', exact: true }).click();
     }
     await expect(page.getByText('No audio for this card')).toHaveCount(0);

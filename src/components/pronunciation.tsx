@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { Square, Volume2 } from 'lucide-react';
+import { ChevronDown, Square, Volume2 } from 'lucide-react';
 import { charactersIn } from '@/lib/characters';
-import { pronunciationCredits, readingsFor, selectMandarinVoice, wordPronunciation, type PronunciationSource } from '@/lib/pronunciation';
+import { matchRecording, pronunciationCredits, readingsFor, selectMandarinVoice, wordPronunciation, type PronunciationSource } from '@/lib/pronunciation';
 
 // A single active playback across cards, dictionary readings and dialogs.
 let activePlayback: (() => void) | undefined;
@@ -120,15 +120,30 @@ export function WordPronunciation({ traditional, pinyin, flashcard = false }: {
     </div>;
 }
 
-export function CharacterPronunciation({ character }: { character: string }) {
-    const readings = readingsFor(character);
-    if (!readings.length) return null;
+export function CharacterPronunciation({ character, readings }: { character: string; readings: string[] }) {
+    const [open, setOpen] = useState(false);
+    const clips = readingsFor(character);
+    const current = readings.map(pinyin => ({ pinyin, clip: matchRecording(character, pinyin) }));
+    const others = clips.filter(clip => !current.some(reading => reading.clip?.file === clip.file));
+    if (!current.length && !others.length) return null;
+
     return <div className="character-pronunciation" role="group" aria-label="Character pronunciation">
-        <span className="pronunciation-heading">Pronunciation</span>
-        <div className="character-readings">
-            {readings.map(clip => <ListenButton key={clip.file} source={{ kind: 'recording', file: clip.file, region: clip.region }}
-                subject={`${character}, ${clip.pinyin}`} label={clip.pinyin}/>)}
-        </div>
-        <a className="pronunciation-caption" href={pronunciationCredits} target="_blank" rel="noreferrer">Taiwan Mandarin recordings</a>
+        {current.length > 0 && <div className="character-readings">
+            {current.map(({ pinyin, clip }) => clip
+                ? <ListenButton key={pinyin} source={{ kind: 'recording', file: clip.file, region: clip.region }}
+                    subject={`${character}, ${pinyin}`} label={pinyin}/>
+                : <span key={pinyin} className="pronunciation-caption">No recording for {pinyin}</span>)}
+        </div>}
+        {others.length > 0 && <details className="character-reading-options" onToggle={event => {
+            event.stopPropagation();
+            setOpen(event.currentTarget.open);
+        }}>
+            <summary>{current.length ? 'Other readings' : 'Dictionary readings'} <ChevronDown size={14}/></summary>
+            {open && <div className="character-readings">
+                {others.map(clip => <ListenButton key={clip.file} source={{ kind: 'recording', file: clip.file, region: clip.region }}
+                    subject={`${character}, ${clip.pinyin}`} label={clip.pinyin}/>)}
+            </div>}
+        </details>}
+        {(current.some(reading => reading.clip) || open) && <a className="pronunciation-caption" href={pronunciationCredits} target="_blank" rel="noreferrer">Taiwan Mandarin recordings</a>}
     </div>;
 }

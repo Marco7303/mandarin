@@ -1,6 +1,8 @@
 'use client';
 
 import { CharacterPronunciation } from './pronunciation';
+import { contextualReadings } from '@/lib/pronunciation';
+import type { Entry } from '@/lib/core';
 import { useEffect, useId, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Pause, Play, RotateCcw } from 'lucide-react';
 import { charactersIn, characterSource, loadCharacter, loadCharacterStrokes, type CharacterDetail, type CharacterStrokes } from '@/lib/characters';
@@ -11,29 +13,34 @@ const roles: Record<string, string> = {
 };
 
 /** Supplemental reference stays behind a disclosure and never exposes an unrevealed answer. */
-export function CharacterExplorer({ word }: { word: string }) {
+export function CharacterExplorer({ word, pinyin, alignment, alignmentReview }: {
+    word: string;
+    pinyin: string;
+    alignment?: Entry['alignment'];
+    alignmentReview?: boolean;
+}) {
     const [open, setOpen] = useState(false);
     const characters = charactersIn(word);
     if (!characters.length) return null;
     return <details className="character-explorer" onToggle={event => setOpen(event.currentTarget.open)}
         onKeyDown={event => event.stopPropagation()} onTouchStart={event => event.stopPropagation()} onTouchEnd={event => event.stopPropagation()}>
         <summary><BookOpen size={15}/><span>Character details</span><ChevronDown size={15}/></summary>
-        {open && <CharacterBrowser key={word} characters={characters}/>}
+        {open && <CharacterBrowser key={word} characters={characters} readings={contextualReadings(word, pinyin, alignment, alignmentReview)}/>}
     </details>;
 }
 
-function CharacterBrowser({ characters }: { characters: string[] }) {
+function CharacterBrowser({ characters, readings }: { characters: string[]; readings: Map<string, string[]> }) {
     const [selected, setSelected] = useState(characters[0]);
     return <div className="character-reference">
         <div className="character-picker" role="group" aria-label="Choose a character">
             {characters.map(character => <button type="button" key={character} className="chinese" lang="zh-Hant" aria-pressed={selected === character} aria-label={`Explore ${character}`} onClick={() => setSelected(character)}>{character}</button>)}
             {!characters.includes(selected) && <button type="button" className="chinese" lang="zh-Hant" aria-pressed="true" aria-label={`Explore ${selected}`}>{selected}</button>}
         </div>
-        <CharacterEntry key={selected} character={selected} onSelect={setSelected}/>
+        <CharacterEntry key={selected} character={selected} readings={readings.get(selected) ?? []} onSelect={setSelected}/>
     </div>;
 }
 
-function CharacterEntry({ character, onSelect }: { character: string; onSelect: (character: string) => void }) {
+function CharacterEntry({ character, readings, onSelect }: { character: string; readings: string[]; onSelect: (character: string) => void }) {
     const [data, setData] = useState<CharacterDetail | null | undefined>();
     const [error, setError] = useState(false);
     const [attempt, setAttempt] = useState(0);
@@ -44,10 +51,23 @@ function CharacterEntry({ character, onSelect }: { character: string; onSelect: 
     }, [character, attempt]);
     if (error) return <div className="character-message" role="status"><p>Character details couldn’t load. If you’re offline, open them once online first.</p><button type="button" className="text-button" onClick={() => { setError(false); setAttempt(value => value + 1); }}>Try again</button></div>;
     if (data === undefined) return <p className="character-message" role="status">Loading character details…</p>;
-    if (data === null) return <div className="character-message"><p>No local reference for this character.</p><a href={characterSource(character)} target="_blank" rel="noreferrer">Look up {character} on Dong Chinese <ExternalLink size={13}/></a></div>;
+    const overview = <header className="character-overview">
+        <strong className="chinese" lang="zh-Hant">{character}</strong>
+        <div>
+            <h3>{data?.meaning || 'Character reference'}</h3>
+            {readings.length > 0 && <p className="character-context"><strong lang="zh-Latn-pinyin">{readings.join(' / ')}</strong> <small>On this card</small></p>}
+            {data && <span>{data.verified ? 'Verified on Dong Chinese' : 'Basic dictionary entry · explanation not verified'}</span>}
+        </div>
+    </header>;
+    const pronunciation = <CharacterPronunciation character={character} readings={readings}/>;
+    if (data === null) return <article aria-label={`Character reference for ${character}`}>
+        {overview}
+        {pronunciation}
+        <div className="character-message"><p>No local reference for this character.</p><a href={characterSource(character)} target="_blank" rel="noreferrer">Look up {character} on Dong Chinese <ExternalLink size={13}/></a></div>
+    </article>;
     return <article aria-label={`Character reference for ${character}`}>
-        <header className="character-overview"><strong className="chinese" lang="zh-Hant">{character}</strong><div><h3>{data.meaning || 'Character reference'}</h3><span>{data.verified ? 'Verified on Dong Chinese' : 'Basic dictionary entry · explanation not verified'}</span></div></header>
-        <CharacterPronunciation character={character}/>
+        {overview}
+        {pronunciation}
         {data.verified && (data.hint || data.components.length > 0) && <section className="character-section"><h4>Components & meaning</h4>{data.hint && <p>{data.hint}</p>}{data.originalMeaning && <p><span className="character-caption">Original meaning:</span> {data.originalMeaning}</p>}
             {data.components.length > 0 && <ul className="component-list">{data.components.map((part, index) => <li key={index}>
                 <button type="button" className="component-glyph chinese" lang="zh-Hant" disabled={charactersIn(part.character).length !== 1 || [...part.character].length !== 1} aria-label={`Explore component ${part.character}`} onClick={() => onSelect(part.character)}>{part.character || '？'}</button>

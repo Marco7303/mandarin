@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import recordings from '@/data/pronunciation.json';
 import { createPreviewSample } from './preview-sample';
-import { matchRecording, readingsFor, selectMandarinVoice, wordPronunciation } from './pronunciation';
+import { contextualReadings, matchRecording, readingsFor, selectMandarinVoice, wordPronunciation } from './pronunciation';
 
 describe('pronunciation sources', () => {
     it('covers the preview vocabulary without a device voice', () => {
@@ -27,6 +27,15 @@ describe('pronunciation sources', () => {
         expect(wordPronunciation('銀行', 'yín háng')).toEqual({ kind: 'device', text: '銀行' });
         expect(matchRecording('银行', 'yín háng')).toBeUndefined();
         expect(readingsFor('toString')).toEqual([]);
+    });
+
+    it('maps readings from the card, including characters with different readings in one phrase', () => {
+        expect(contextualReadings('銀行', 'yín háng').get('行')).toEqual(['háng']);
+        expect(contextualReadings('謝謝', 'xièxie').get('謝')).toEqual(['xiè', 'xie']);
+        expect(contextualReadings('行', 'xíng', [{ character: '行', pinyin: 'háng' }]).get('行')).toEqual(['háng']);
+        expect(contextualReadings('銀行', 'yín').size).toBe(0);
+        expect(contextualReadings('行', 'xíng', [{ character: '銀', pinyin: 'yín' }]).size).toBe(0);
+        expect(contextualReadings('行', 'xíng', undefined, true).size).toBe(0);
     });
 
     it('has a local file for every indexed syllable', () => {

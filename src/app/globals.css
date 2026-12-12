@@ -3033,7 +3033,19 @@ select {
 .flashcard-reference .listen-button[aria-pressed=true] { background: #edf3ea; }
 .flashcard-reference .listen-button svg { width: 15px; height: 15px; }
 .character-pronunciation { display: grid; gap: 6px; margin-bottom: 17px; }
-.pronunciation-heading { font-size: 12px; font-weight: 600; }
+.character-context { margin: 6px 0 0; color: #305843; }
+.character-context strong { font-size: 16px; font-weight: 600; }
+.character-context small { margin-inline-start: 5px; font-size: 11px; color: #596e59; }
+.character-reading-options > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+}
+.character-reading-options[open] > summary svg { transform: rotate(180deg); }
 .character-readings { display: flex; gap: 8px; flex-wrap: wrap; }
 .listen-button {
     display: inline-flex;
