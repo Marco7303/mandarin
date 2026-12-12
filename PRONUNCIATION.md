@@ -11,7 +11,7 @@ writing. Audio never starts automatically.
   traditional characters and 6,948 character–reading pairs. The mapping uses
   the source's character codes, Bopomofo readings and Hanyu Pinyin tables.
   Flashcard matches require the same headword and normalized pinyin with tones.
-- All 20 preview cards and 55 cards from the supplied Unit 1 workbook have an
+- The original 20 preview cards and all 55 cards from the supplied Unit 1 workbook have an
   exact recording. The two preview phrases, 你好 and 謝謝, use complete Mandarin
   recordings from Lingua Libre and Shtooka, respectively, with their own
   attribution. 謝謝 is a Beijing recording. The other preview cards use the
@@ -31,6 +31,13 @@ Sources, licence links and MP3 conversion details are in
 assets, run `scripts/import-pronunciation.py` with the official Voice.zip
 (2025-01-13), Properties.zip and MapingTables.zip. Python 3.9+ and FFmpeg are
 required for import only.
+
+## Try the preview examples
+
+Open Mandarin · sample set and study in Original order. The three examples
+follow 一, 二 and 三. 銀行 and 我今天想喝珍珠奶茶。 use a local device voice.
+龘 shows the unavailable state. The original 你好 and 謝謝 cards still use
+recorded audio. Existing preview sample sets get these examples once.
 
 ## Runtime and validation
 

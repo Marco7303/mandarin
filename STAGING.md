@@ -39,7 +39,7 @@ Branch: `feature/pronunciation`, based on the verified production release
 `52d4a86`. This preview contains the pronunciation pilot. Pushes to this branch update
 its Vercel Preview only.
 
-Empty guest libraries get “Mandarin · sample set” with twenty words, so testers
+Empty guest libraries get “Mandarin · sample set” with 23 cards, so testers
 can use the site without accounts, database credentials or importing a file.
 Existing guest libraries and signed-in libraries are never replaced. The sample
 is enabled only in Vercel Preview on the approved experiment branches, never in

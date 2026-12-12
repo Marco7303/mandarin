@@ -1,6 +1,6 @@
 'use client';
 import dynamic from 'next/dynamic';
-import { createPreviewSample, needsPreviewSample } from '@/lib/preview-sample';
+import { addPronunciationExamples, createPreviewSample, needsPreviewSample, previewSampleSetId, type SamplePreview } from '@/lib/preview-sample';
 import { buildWritingQueue, type WritingLevel, type WritingPrompt } from '@/lib/writing';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowDownToLine, ArrowLeft, ArrowRight, BookOpen, Check, ChevronDown, ChevronRight, Folder as FolderIcon, Home, Leaf, MoreHorizontal, Plus, Search, Settings, Sparkles, Star, Upload, X, RotateCcw, WifiOff, Cloud, Archive, Pencil, Copy, Trash2, Share2, Compass, Shuffle } from 'lucide-react';
@@ -57,7 +57,7 @@ const key = (id: string, d: Direction) => `${id}:${d}`;
 const uid = () => crypto.randomUUID();
 const cn = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' ');
 const today = () => new Date().toISOString().slice(0, 10);
-export default function MandarinApp({ shareId, previewDemo = false }: { shareId?: string; previewDemo?: boolean }) {
+export default function MandarinApp({ shareId, previewDemo }: { shareId?: string; previewDemo?: SamplePreview }) {
     const [incomingShareId, setIncomingShareId] = useState(shareId || '');
     const [sharingSetId, setSharingSetId] = useState('');
     const [sharingFolderId, setSharingFolderId] = useState('');
@@ -120,17 +120,23 @@ export default function MandarinApp({ shareId, previewDemo = false }: { shareId?
         revision: number | null;
     } | null>(null);
     const persistLocal = useCallback((state: State) => { const meta = libraryMeta.current; try {
-        localStorage.setItem(`mori-v2:${meta.owner}`, JSON.stringify({ state, pending: meta.pending, baseRevision: meta.baseRevision }));
+        const pronunciationExamplesAdded = previewDemo === 'pronunciation' && meta.owner === 'guest'
+            && state.sets.some(set => set.id === previewSampleSetId);
+        localStorage.setItem(`mori-v2:${meta.owner}`, JSON.stringify({
+            state, pending: meta.pending, baseRevision: meta.baseRevision,
+            ...(pronunciationExamplesAdded && { pronunciationExamplesAdded }),
+        }));
     }
     catch {
         setStorageError(true);
-    } }, []);
+    } }, [previewDemo]);
     const switchLibrary = useCallback((owner: string) => {
         generation.current++;
         syncReady.current = false;
         syncing.current = false;
         setSyncConflict(null);
         let state: State = { ...initialState }, pending = false, baseRevision: number | null = null;
+        let pronunciationExamplesAdded = false;
         try {
             const saved = localStorage.getItem(`mori-v2:${owner}`);
             const legacy = owner === 'guest' ? localStorage.getItem('mori-v1') : null;
@@ -139,16 +145,21 @@ export default function MandarinApp({ shareId, previewDemo = false }: { shareId?
                 state = { ...initialState, ...parsed.state, preferences: normalizeStudyPreferences({ ...defaultPreferences, ...parsed.state.preferences }) };
                 pending = !!parsed.pending;
                 baseRevision = parsed.baseRevision ?? null;
+                pronunciationExamplesAdded = parsed.pronunciationExamplesAdded === true;
             }
         }
         catch {
             setStorageError(true);
         }
         let sampleSetId = '';
-        if (needsPreviewSample(previewDemo, owner, state.sets.length, state.entries.length)) {
+        if (needsPreviewSample(Boolean(previewDemo), owner, state.sets.length, state.entries.length)) {
             const sample = createPreviewSample();
             sampleSetId = sample.set.id;
             state = { ...state, folders: [...state.folders.filter(folder => folder.id !== sample.folder.id), sample.folder], sets: [sample.set], entries: sample.entries };
+        }
+        if (previewDemo === 'pronunciation' && owner === 'guest' && (!pronunciationExamplesAdded || sampleSetId)
+            && state.sets.some(set => set.id === previewSampleSetId)) {
+            state = { ...state, entries: addPronunciationExamples(state.entries) };
         }
         libraryMeta.current = { owner, pending, baseRevision, syncedJSON: pending ? '' : JSON.stringify(state) };
         hydration.current = state;
@@ -639,7 +650,7 @@ export default function MandarinApp({ shareId, previewDemo = false }: { shareId?
                 returnToStudyOverview(); }}><X size={21}/></button><span>{Math.min(index + 1, queue.length)} <span className="muted">/ {queue.length}</span></span><button className="icon-button" disabled={!answers.length} aria-label="Undo last answer" onClick={undo}><RotateCcw size={19}/></button></div><div className="session-track"><span style={{ width: `${index / queue.length * 100}%` }}/></div><div className="session-context">{data.sets.find(s => s.id === currentEntry.setId)?.name}<span>·</span>{labels[current.direction]}<button type="button" className="text-button session-shuffle" disabled={queue.length - index - 1 < 2} title="Shuffle the remaining cards in this session" onClick={shuffleRemaining}><Shuffle size={15}/>Shuffle</button></div>
       <div className={cn('flashcard', revealed && 'revealed')} onTouchStart={e => { touchStart.current = e.touches[0].clientX; }} onTouchEnd={e => { if (touchStart.current === null)
                 return; const delta = e.changedTouches[0].clientX - touchStart.current; touchStart.current = null; if (revealed && Math.abs(delta) > 75)
-                answer(delta > 0); }}><div className="flashcard-top"><span>{labels[current.direction].toUpperCase()}</span><button className={cn('icon-button', data.stars[key(currentEntry.id, current.direction)] && 'is-starred')} aria-label={data.stars[key(currentEntry.id, current.direction)] ? 'Unstar prompt' : 'Star prompt'} onClick={() => toggleStar(currentEntry.id, current.direction)}><Star size={23} fill={data.stars[key(currentEntry.id, current.direction)] ? 'currentColor' : 'none'}/></button></div><button className="card-face" onClick={toggleAnswer} aria-expanded={revealed} aria-label={revealed ? 'Hide answer' : 'Reveal answer'}><span className={cn('card-prompt', current.direction === 'chinese' && 'chinese')} lang={current.direction === 'chinese' ? 'zh-Hant-TW' : 'en'}>{current.direction === 'chinese' ? currentEntry.traditional : current.direction === 'pinyin' ? currentEntry.pinyin : currentEntry.english}</span>{revealed ? <div className="card-answer">{current.direction !== 'chinese' && <span className="answer-chinese chinese" lang="zh-Hant-TW">{currentEntry.traditional}</span>}{current.direction !== 'pinyin' && <span className="answer-pinyin">{currentEntry.pinyin}</span>}{current.direction !== 'english' && <span className="answer-english">{currentEntry.english}</span>}</div> : <span className="tap-hint">Tap to reveal <span className="desktop-hint">· press space</span></span>}</button>{revealed && <div key={currentEntry.id} className="flashcard-reference"><WordPronunciation traditional={currentEntry.traditional} pinyin={currentEntry.pinyin}/><CharacterExplorer word={currentEntry.traditional}/></div>}</div>
+                answer(delta > 0); }}><div className="flashcard-top"><span>{labels[current.direction].toUpperCase()}</span><button className={cn('icon-button', data.stars[key(currentEntry.id, current.direction)] && 'is-starred')} aria-label={data.stars[key(currentEntry.id, current.direction)] ? 'Unstar prompt' : 'Star prompt'} onClick={() => toggleStar(currentEntry.id, current.direction)}><Star size={23} fill={data.stars[key(currentEntry.id, current.direction)] ? 'currentColor' : 'none'}/></button></div><button className="card-face" onClick={toggleAnswer} aria-expanded={revealed} aria-label={revealed ? 'Hide answer' : 'Reveal answer'}><span className={cn('card-prompt', current.direction === 'chinese' && 'chinese')} lang={current.direction === 'chinese' ? 'zh-Hant-TW' : 'en'}>{current.direction === 'chinese' ? currentEntry.traditional : current.direction === 'pinyin' ? currentEntry.pinyin : currentEntry.english}</span>{revealed ? <div className="card-answer">{current.direction !== 'chinese' && <span className="answer-chinese chinese" lang="zh-Hant-TW">{currentEntry.traditional}</span>}{current.direction !== 'pinyin' && <span className="answer-pinyin">{currentEntry.pinyin}</span>}{current.direction !== 'english' && <span className="answer-english">{currentEntry.english}</span>}</div> : <span className="tap-hint">Tap to reveal <span className="desktop-hint">· press space</span></span>}</button>{revealed && <div key={currentEntry.id} className="flashcard-reference"><WordPronunciation flashcard traditional={currentEntry.traditional} pinyin={currentEntry.pinyin}/><CharacterExplorer word={currentEntry.traditional}/></div>}</div>
       <div className="answer-actions"><button className="button learning" disabled={!revealed} onClick={() => answer(false)}><ArrowLeft size={18}/>Still learning</button><button className="button primary" disabled={!revealed} onClick={() => answer(true)}>Know <Check size={20}/></button></div></div>}
       {screen === 'result' && <div className="result"><div className="result-seal"><Check size={37}/></div><h1>Session complete</h1><div className="result-stats"><div><strong>{sessionTotal}</strong><span>Reviewed</span></div><div><strong>{answers.filter(a => a.correct).length}</strong><span>Learned</span></div><div><strong>{answers.filter(a => !a.correct).length}</strong><span>Still learning</span></div></div>{answers.some(a => !a.correct) && <button className="button secondary full" onClick={() => startSession(answers.filter(a => !a.correct).map(a => a.prompt))}><RotateCcw size={18}/>Review mistakes</button>}<button className="button primary full" onClick={returnToStudyOverview}>Done <ArrowRight size={18}/></button><button className="text-button" onClick={undo}>Undo last answer</button></div>}
       {screen === 'settings' && <><div className="page-heading"><div><h1>Settings</h1></div></div><div className="settings-content"><section className="settings-section"><h2>Account & sync</h2><div className="settings-row"><div><strong>{email || 'Not signed in'}</strong><p>{email ? syncStatus : 'Sign in to sync across your devices.'}</p></div><button className="button secondary" disabled={authBusy || publicProfile.saving} onClick={() => { if (email)

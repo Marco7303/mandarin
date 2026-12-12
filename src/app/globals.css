@@ -3021,7 +3021,17 @@ select {
 
 .flashcard-reference { width: 100%; }
 .word-pronunciation { display: grid; justify-items: start; gap: 5px; }
-.flashcard-reference > .word-pronunciation { justify-items: center; padding: 0 20px 16px; text-align: center; }
+.flashcard-reference > .word-pronunciation { justify-items: center; margin: 0; padding: 0 20px 16px; text-align: center; }
+.flashcard-reference .listen-button {
+    border-color: transparent;
+    background: transparent;
+    color: #52674f;
+    font-size: 12px;
+    font-weight: 500;
+}
+.flashcard-reference .listen-button:hover,
+.flashcard-reference .listen-button[aria-pressed=true] { background: #edf3ea; }
+.flashcard-reference .listen-button svg { width: 15px; height: 15px; }
 .character-pronunciation { display: grid; gap: 6px; margin-bottom: 17px; }
 .pronunciation-heading { font-size: 12px; font-weight: 600; }
 .character-readings { display: flex; gap: 8px; flex-wrap: wrap; }

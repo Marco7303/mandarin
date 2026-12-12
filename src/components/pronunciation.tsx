@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { Square, Volume2 } from 'lucide-react';
+import { charactersIn } from '@/lib/characters';
 import { pronunciationCredits, readingsFor, selectMandarinVoice, wordPronunciation, type PronunciationSource } from '@/lib/pronunciation';
 
 // A single active playback across cards, dictionary readings and dialogs.
@@ -67,7 +68,7 @@ function ListenButton({ source, subject, label }: {
         const speech = window.speechSynthesis;
         const voice = typeof SpeechSynthesisUtterance === 'function' && selectMandarinVoice(speech?.getVoices() ?? []);
         if (!speech || !voice) {
-            setMessage('Install a Mandarin voice on this device to hear this word.');
+            setMessage('Install a Mandarin voice on this device to use playback.');
             return;
         }
         const utterance = new SpeechSynthesisUtterance(source.text);
@@ -100,9 +101,15 @@ function ListenButton({ source, subject, label }: {
     </div>;
 }
 
-export function WordPronunciation({ traditional, pinyin }: { traditional: string; pinyin: string }) {
+export function WordPronunciation({ traditional, pinyin, flashcard = false }: {
+    traditional: string;
+    pinyin: string;
+    flashcard?: boolean;
+}) {
     const source = wordPronunciation(traditional, pinyin);
-    if (!source) return null;
+    if (!source) return flashcard && charactersIn(traditional).length
+        ? <p className="word-pronunciation pronunciation-caption">No audio for this card</p>
+        : null;
     return <div className="word-pronunciation">
         <ListenButton key={`${traditional}\0${pinyin}`} source={source} subject={traditional}
             label={source.kind === 'device' ? 'Listen · device voice' : 'Listen'}/>

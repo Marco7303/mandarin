@@ -1,4 +1,4 @@
-const CACHE = 'mori-shell-v22';
+const CACHE = 'mori-shell-v23';
 const PRONUNCIATION_CACHE = 'mori-pronunciation-v1';
 const PRONUNCIATION_LIMIT = 48;
 self.addEventListener('install', event => {
