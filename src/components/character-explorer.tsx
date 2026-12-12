@@ -1,5 +1,6 @@
 'use client';
 
+import { CharacterPronunciation } from './pronunciation';
 import { useEffect, useId, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Pause, Play, RotateCcw } from 'lucide-react';
 import { charactersIn, characterSource, loadCharacter, loadCharacterStrokes, type CharacterDetail, type CharacterStrokes } from '@/lib/characters';
@@ -46,6 +47,7 @@ function CharacterEntry({ character, onSelect }: { character: string; onSelect: 
     if (data === null) return <div className="character-message"><p>No local reference for this character.</p><a href={characterSource(character)} target="_blank" rel="noreferrer">Look up {character} on Dong Chinese <ExternalLink size={13}/></a></div>;
     return <article aria-label={`Character reference for ${character}`}>
         <header className="character-overview"><strong className="chinese" lang="zh-Hant">{character}</strong><div><h3>{data.meaning || 'Character reference'}</h3><span>{data.verified ? 'Verified on Dong Chinese' : 'Basic dictionary entry · explanation not verified'}</span></div></header>
+        <CharacterPronunciation character={character}/>
         {data.verified && (data.hint || data.components.length > 0) && <section className="character-section"><h4>Components & meaning</h4>{data.hint && <p>{data.hint}</p>}{data.originalMeaning && <p><span className="character-caption">Original meaning:</span> {data.originalMeaning}</p>}
             {data.components.length > 0 && <ul className="component-list">{data.components.map((part, index) => <li key={index}>
                 <button type="button" className="component-glyph chinese" lang="zh-Hant" disabled={charactersIn(part.character).length !== 1 || [...part.character].length !== 1} aria-label={`Explore component ${part.character}`} onClick={() => onSelect(part.character)}>{part.character || '？'}</button>

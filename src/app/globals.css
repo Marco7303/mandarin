@@ -3018,3 +3018,29 @@ select {
   color: var(--muted, #748368);
   font-size: 14px;
 }
+
+.flashcard-reference { width: 100%; }
+.word-pronunciation { display: grid; justify-items: start; gap: 5px; }
+.flashcard-reference > .word-pronunciation { justify-items: center; padding: 0 20px 16px; text-align: center; }
+.character-pronunciation { display: grid; gap: 6px; margin-bottom: 17px; }
+.pronunciation-heading { font-size: 12px; font-weight: 600; }
+.character-readings { display: flex; gap: 8px; flex-wrap: wrap; }
+.listen-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 13px;
+    border: 1px solid #cbd9c9;
+    border-radius: 9px;
+    background: #edf3ea;
+    color: #305843;
+    font-size: 13px;
+    font-weight: 600;
+}
+.listen-button:hover, .listen-button[aria-pressed=true] { background: #dfebdf; border-color: #93ab94; }
+.listen-button:focus-visible { outline: 2px solid #305843; outline-offset: 2px; }
+.character-readings .listen-button { font-size: 16px; }
+.pronunciation-caption, .listen-message { font-size: 11px; color: #596e59; }
+a.pronunciation-caption { text-decoration: underline; text-underline-offset: 3px; }
+.listen-message:not(:empty) { display: block; margin-top: 5px; }

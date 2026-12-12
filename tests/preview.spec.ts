@@ -42,3 +42,76 @@ test('an empty saved study view selects the newly added sample', async ({ page }
     await page.getByRole('button', { name: 'Start writing', exact: true }).click();
     await expect(page.locator('.writing-instructions')).toContainText('0 / 1 strokes');
 });
+
+test('recorded audio stays behind reveal, is playable offline and leaves study progress alone', async ({ page, context }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    await page.evaluate(async () => {
+        await navigator.serviceWorker.ready;
+        if (navigator.serviceWorker.controller) return;
+        await new Promise<void>(resolve => navigator.serviceWorker.addEventListener('controllerchange', () => resolve(), { once: true }));
+    });
+    await page.getByRole('button', { name: 'Study cards', exact: true }).click();
+    await page.getByRole('button', { name: 'Start studying', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Listen to 一', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Reveal answer', exact: true }).click();
+    const listen = page.getByRole('button', { name: 'Listen to 一', exact: true });
+    const recording = page.waitForResponse(response => response.url().endsWith('/yi1.mp3') && response.status() < 300);
+    await listen.press('Enter');
+    await recording;
+    await expect(page.getByRole('button', { name: 'Hide answer', exact: true })).toBeVisible();
+    await expect(page.locator('.session-header')).toContainText('1 / 20');
+    await expect(listen).toHaveAttribute('aria-pressed', 'false');
+    await page.getByText('Character details', { exact: true }).click();
+    const readings = page.getByRole('group', { name: 'Character pronunciation' });
+    await expect(readings.getByRole('button', { name: 'Listen to 一, yī', exact: true })).toBeVisible();
+    await expect(readings.getByRole('button', { name: 'Listen to 一, yì', exact: true })).toBeVisible();
+    await expect(page.getByRole('img', { name: 'Stroke order for 一: 1 of 1 strokes' })).toBeVisible();
+    await expect.poll(() => page.evaluate(async () =>
+        Boolean(await caches.match('/pronunciation/cns-20250113/yi1.mp3')))).toBe(true);
+    await context.setOffline(true);
+    const range = await page.evaluate(async () => {
+        const response = await fetch('/pronunciation/cns-20250113/yi1.mp3', { headers: { Range: 'bytes=0-31' } });
+        return { status: response.status, bytes: (await response.arrayBuffer()).byteLength };
+    });
+    expect(range).toEqual({ status: 206, bytes: 32 });
+    await page.getByRole('button', { name: 'Hide answer', exact: true }).click();
+    await expect(listen).toHaveCount(0);
+    expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mori-v2:guest')!).state.progress))).toEqual([]);
+});
+
+test('word editor uses a local Mandarin voice and cancels speech when the word changes', async ({ page }) => {
+    await page.addInitScript(() => {
+        const speech = window.speechSynthesis;
+        const log: string[] = [];
+        Object.assign(window, { pronunciationTestLog: log });
+        Object.defineProperty(window, 'SpeechSynthesisUtterance', {
+            value: class { constructor(readonly text: string) {} },
+        });
+        Object.defineProperty(speech, 'getVoices', { value: () => Reflect.get(window, 'testLocalVoicesEnabled') ? [
+            { lang: 'zh-CN', localService: true },
+            { lang: 'zh-TW', localService: true },
+        ] : [] });
+        Object.defineProperty(speech, 'speak', { value: (utterance: SpeechSynthesisUtterance) =>
+            log.push(`${utterance.lang}:${utterance.text}`) });
+        Object.defineProperty(speech, 'cancel', { value: () => log.push('stopped') });
+    });
+    await page.goto('/');
+    await page.locator('.set-open').click();
+    await page.getByRole('button', { name: 'Add word', exact: true }).click();
+    const word = page.getByLabel('Traditional Chinese', { exact: true });
+    await word.fill('銀行');
+    await page.getByLabel('Pinyin', { exact: true }).fill('yín háng');
+    const listen = page.getByRole('button', { name: 'Listen to 銀行', exact: true });
+    await expect(listen).toHaveText('Listen · device voice');
+    await listen.click();
+    await expect(page.getByText('Install a Mandarin voice on this device to hear this word.')).toBeVisible();
+    await page.evaluate(() => Reflect.set(window, 'testLocalVoicesEnabled', true));
+    await listen.click();
+    await expect(listen).toHaveAttribute('aria-pressed', 'true');
+    await word.fill('行');
+    expect(await page.evaluate(() => Reflect.get(window, 'pronunciationTestLog'))).toEqual(['zh-TW:銀行', 'stopped']);
+    await expect(listen).toHaveCount(0);
+    await page.getByRole('button', { name: 'Close dialog' }).click();
+    await expect(page.locator('.word-row')).toHaveCount(20);
+});

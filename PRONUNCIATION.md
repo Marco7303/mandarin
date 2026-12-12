@@ -1,55 +1,45 @@
-# Pronunciation pilot
+# Pronunciation preview
 
-Status: isolated preview prepared; audio playback is not implemented.
-Baseline: production release `52d4a86`.
-Branch: `feature/pronunciation`.
+The flashcard Listen button appears after reveal. The word editor offers the
+same control, and Character details shows the available readings for the
+selected character above stroke order. The writing session stays focused on
+writing. Audio never starts automatically.
 
-## First implementation
+## Coverage and source selection
 
-1. Inspect the official Taiwan Ministry of Education dictionary archive and its
-   licence. Separate isolated pronunciations from full entry narration; do not
-   treat a recording of a definition as flashcard audio. Measure coverage against
-   the twenty preview words and a representative imported vocabulary list.
-2. Prefer complete, correctly matched Taiwanese Mandarin recordings. Match
-   traditional headword and normalised pinyin, including tones. Distinguish
-   ambiguous readings; never silently replace a card's pinyin or vocabulary.
-3. Preserve source/version/licence metadata and required attribution. Keep original
-   BY-ND recordings unchanged. Do not trim narration into word clips without
-   verifying that the applicable permission allows it. Do not concatenate
-   character sounds into a purported whole-word pronunciation.
-4. Add a small manual speaker control beside pronunciation on revealed cards,
-   word editing/details, and character reference where applicable. Playback must
-   not flip a card, submit an answer or reveal a hidden answer automatically.
-5. Fetch only requested recordings and cache bounded audio for offline playback.
-   Reuse shared static assets across decks rather than storing duplicate blobs in
-   user libraries or PostgreSQL. No synthesis model or per-play function compute
-   is needed for recorded audio. Storage and bandwidth still need measuring.
-6. If coverage is insufficient, evaluate general-Mandarin human recordings or an
-   explicitly labelled device `zh-TW` synthesis fallback. Do not promise a Taiwan
-   voice or offline synthesis on devices that do not provide one. Start with an
-   honest unavailable state rather than an incorrect recording.
+- Taiwan's CNS11643 dataset provides 1,257 distinct audio clips mapped to 5,393
+  traditional characters and 6,948 character–reading pairs. The mapping uses
+  the source's character codes, Bopomofo readings and Hanyu Pinyin tables.
+  Flashcard matches require the same headword and normalized pinyin with tones.
+- All 20 preview cards and 55 cards from the supplied Unit 1 workbook have an
+  exact recording. The two preview phrases, 你好 and 謝謝, use complete Mandarin
+  recordings from Lingua Libre and Shtooka, respectively, with their own
+  attribution. 謝謝 is a Beijing recording. The other preview cards use the
+  Taiwan character recordings.
+- Other multi-character words can use a locally installed Mandarin device
+  voice. Mori requests a Taiwan Mandarin voice first, then another local
+  Mandarin voice. Device speech uses the Chinese text, so the rendered reading
+  may differ from the card's pinyin. Without a supported local voice, the
+  control explains how to enable one. Unmatched single-character readings are
+  available only when a corresponding recording is listed in Character details.
+- The Taiwanese Ministry of Education concise dictionary offers isolated
+  single-character audio but its whole-entry recordings include definitions.
+  The pilot uses CNS11643 for character audio and keeps whole words intact.
 
-## Sources to inspect
+Sources, licence links and MP3 conversion details are in
+[the audio credits](public/pronunciation/credits.html). To regenerate character
+assets, run `scripts/import-pronunciation.py` with the official Voice.zip
+(2025-01-13), Properties.zip and MapingTables.zip. Python 3.9+ and FFmpeg are
+required for import only.
 
-- [MOE dictionary description and licence](https://language.moe.gov.tw/001/Upload/Files/site_content/M0001/respub/index.html)
-- [MOE dictionary/audio downloads](https://language.moe.gov.tw/001/Upload/Files/site_content/M0001/respub/dict_concised_download.html)
-- [MOE detailed usage terms](https://language.moe.gov.tw/001/Upload/Files/site_content/M0001/respub/conciseddict_10312.pdf)
-- [CNS11643 government licensing](https://www.cns11643.gov.tw/pageView.jsp?ID=59)
-- [audio-cmn recordings and source-specific credits](https://github.com/hugolpz/audio-cmn)
-- [Device voice availability](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis/getVoices)
+## Runtime and validation
 
-## Validate before merging
+The bundled audio totals about 5.5 MB across all clips and loads on demand.
+Vercel serves static files. A service worker retains up to 48 recent clips for
+offline playback, including media byte ranges. Device speech stays local.
+Playback stops when its card or character closes or another clip starts.
+There are no API, database, user-data or study-progress changes.
 
-- Taiwan Mandarin pronunciation and natural whole-word playback; compare audio
-  with printed pinyin and include polyphonic characters and neutral-tone cases.
-- Coverage report: exact matches, ambiguous matches, unavailable words, and any
-  explicitly labelled non-Taiwan or synthetic fallbacks.
-- Playback on real iOS Safari/PWA and Android Chrome/PWA, keyboard accessibility,
-  missing files, network failure/retry, repeated taps, navigating away and offline
-  after download. Only one recording may play at a time.
-- No changes to learned status, cards, sharing payloads or account libraries.
-- Public preview opens without a Vercel login; production still has no experiment.
-- Record download sizes, storage requirements, bandwidth estimates and attribution.
-
-Keep this branch unmerged until the pilot's coverage and listening experience
-are accepted. Rejecting it requires no production rollback or data migration.
+The pilot is isolated to `feature/pronunciation`. Validate the Taiwan voice and
+tone quality by ear, and check playback on physical iOS and Android devices
+before merging to production.
