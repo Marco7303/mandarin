@@ -104,3 +104,11 @@
 .result { padding: 14px 0; text-align: center; }
 .result p { margin: 10px 0 0; color: #596857; }
 .result strong { color: var(--green); font-size: 36px; letter-spacing: -.035em; }
+.audioLink {
+  display: inline-block;
+  margin: 16px 0 0;
+  color: var(--green);
+  font-size: 13px;
+  text-underline-offset: 3px;
+}
+.audioLink:hover { text-decoration: underline; }

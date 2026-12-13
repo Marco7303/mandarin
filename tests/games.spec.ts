@@ -92,3 +92,36 @@ test('uses a Taiwan voice, replays, and offers reading if playback fails', async
   await page.getByRole('link', { name: 'Mini-games' }).click();
   await expect(page).toHaveURL(/\/games$/);
 });
+
+test('compares static number audio without an installed voice', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.addInitScript(() => {
+    Object.defineProperty(window.speechSynthesis, 'getVoices', { value: () => [] });
+  });
+  const files: string[] = [];
+  page.on('request', request => {
+    const pathname = new URL(request.url()).pathname;
+    if (pathname.startsWith('/games-audio/')) files.push(pathname);
+  });
+  await page.goto('/games/numbers');
+  await page.getByRole('link', { name: 'Compare audio samples' }).click();
+  await expect(page.getByRole('heading', { name: 'Compare number audio' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Device voice for 6,505', exact: true })).toBeDisabled();
+  expect(files).toEqual([]);
+
+  const sources = [
+    ['Taiwan recording for 4', 'taiwan-4'],
+    ['Pre-generated voice for 14', 'synthetic-14'],
+    ['Archive recording for 11,111', 'archive-11111'],
+  ];
+  for (const [label, clip] of sources) {
+    const response = page.waitForResponse(response => response.url().endsWith(`/${clip}.mp3`));
+    await page.getByRole('button', { name: label, exact: true }).click();
+    expect((await response).ok()).toBe(true);
+    await expect(page.locator('audio')).toHaveJSProperty('error', null);
+  }
+  await expect(page.locator('audio')).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.getByRole('link', { name: 'Numbers', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Start round' })).toBeVisible();
+});

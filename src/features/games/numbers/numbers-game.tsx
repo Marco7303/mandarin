@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight, Check, Headphones, RotateCcw, Volume2, X } from 'lucide-react';
 import { levels, makeRound, numberText, roundSize, type Level, type Question } from './questions';
-import { mandarinVoice } from './voice';
+import { getLocalMandarinVoice, subscribeToVoices } from './voice';
 import styles from './numbers-game.module.css';
 
 const modes = { listen: 'Listen & choose', read: 'Read & choose' } as const;
@@ -13,18 +13,6 @@ type Mode = keyof typeof modes;
 type AnswerFormat = keyof typeof answerFormats;
 type ReadingFormat = Exclude<AnswerFormat, 'digits'> | 'both';
 const displayNumber = new Intl.NumberFormat('en');
-
-function getVoice() {
-  return typeof SpeechSynthesisUtterance === 'undefined'
-    ? undefined
-    : mandarinVoice(window.speechSynthesis?.getVoices() ?? []);
-}
-
-function subscribeToVoices(onChange: () => void) {
-  const speech = window.speechSynthesis;
-  speech?.addEventListener('voiceschanged', onChange);
-  return () => speech?.removeEventListener('voiceschanged', onChange);
-}
 
 function Choices<Key extends string>({ label, value, choices, onChange }: {
   label: string;
@@ -71,7 +59,7 @@ function MandarinNumber({ value, showChinese = true, showPinyin = true }: {
 }
 
 export default function NumbersGame() {
-  const canListen = useSyncExternalStore(subscribeToVoices, () => Boolean(getVoice()), () => false);
+  const canListen = useSyncExternalStore(subscribeToVoices, () => Boolean(getLocalMandarinVoice()), () => false);
   const [preferredMode, setMode] = useState<Mode>('listen');
   const [readingFormat, setReadingFormat] = useState<ReadingFormat>('both');
   const [answerSelection, setAnswerSelection] = useState<AnswerFormat[]>(['chinese', 'pinyin']);
@@ -107,7 +95,7 @@ export default function NumbersGame() {
 
   function play(value: number) {
     stopAudio();
-    const voice = getVoice();
+    const voice = getLocalMandarinVoice();
     if (!voice) {
       setAudioError(true);
       return;
@@ -181,7 +169,7 @@ export default function NumbersGame() {
       <span>{roundSize} questions</span>
       <button className="button primary" ref={start} onClick={() => startRound(mode)}>Start round <ArrowRight size={17} aria-hidden="true"/></button>
     </div>
-  </section></GameView>;
+  </section><Link className={styles.audioLink} href="/games/numbers/audio" prefetch={false}>Compare audio samples</Link></GameView>;
 
   if (!question) {
     const correct = round.answers.filter((answer, position) => answer === round.questions[position].answer).length;
