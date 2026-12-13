@@ -33,14 +33,14 @@
 .choice small { color: #596857; font-size: 12px; }
 .choice input:checked + span { background: var(--light-green); border-color: #819778; color: var(--green); font-weight: 650; }
 .choice input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
-.choice input:disabled + span { color: #667365; background: var(--paper); cursor: not-allowed; }
+.choice input:disabled:not(:checked) + span { color: #667365; background: var(--paper); cursor: not-allowed; }
+.choice input[type="checkbox"] + span svg { position: absolute; top: 3px; right: 4px; width: 11px; height: 11px; visibility: hidden; }
+.choice input[type="checkbox"]:checked + span svg { visibility: visible; }
+.choice input:disabled:checked + span { cursor: default; }
 .note { margin: -12px 0 0; color: #596857; font-size: 13px; }
-.footer, .roundHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.footer { justify-content: flex-end; }
+.footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .footer > span { margin-right: auto; color: #596857; font-size: 13px; display: inline-flex; align-items: center; gap: 5px; }
-.footer > :global(.back-link) { margin: 0 auto 0 0; }
 .roundHeader { color: #596857; font-size: 13px; }
-.roundHeader > :global(.back-link) { margin: 0; min-height: 36px; }
 .progress {
   appearance: none;
   width: 100%;
@@ -90,6 +90,7 @@
   text-align: center;
   font-size: 16px;
 }
+.digits { font-size: 20px; font-variant-numeric: tabular-nums; }
 .answer .han { font-size: clamp(19px, 4.5vw, 28px); line-height: 1.18; }
 .answer:not([aria-disabled="true"]):hover { border-color: #8ca287; background: var(--light-green); }
 .answer[aria-disabled="true"] { cursor: default; }
