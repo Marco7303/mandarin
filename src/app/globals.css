@@ -2132,7 +2132,7 @@ select {
     padding:6px 10px calc(7px + env(safe-area-inset-bottom));
     z-index:40;
   }
-  .bottom-nav button {
+  .bottom-nav :is(button, a) {
     flex:1;
     min-height:52px;
     display:flex;
@@ -2570,7 +2570,7 @@ select {
   .section-heading .text-button {
     font-size:11px;
   }
-  .bottom-nav button {
+  .bottom-nav :is(button, a) {
     font-size:11px;
     color:#6f7e64;
   }
@@ -2749,7 +2749,7 @@ select {
 .daily-card .eyebrow {
   color:#5d7350;
 }
-.bottom-nav button {
+.bottom-nav :is(button, a) {
   color:#68765f;
 }
 .modal-backdrop .button.subtle {

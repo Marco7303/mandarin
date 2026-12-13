@@ -1,0 +1,34 @@
+.page {
+  width: min(100%, 680px);
+  margin: 0 auto;
+  padding: clamp(24px, 7vw, 64px) 20px max(28px, env(safe-area-inset-bottom));
+}
+.page h1 {
+  margin: 12px 0 24px;
+  font-size: clamp(32px, 7vw, 46px);
+  line-height: 1.12;
+  letter-spacing: -.045em;
+}
+.card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(12px, 4vw, 22px);
+  padding: clamp(14px, 4vw, 24px);
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.card:hover { border-color: #8ca287; }
+.card h2 { margin: 0 0 4px; font-size: 23px; }
+.card p { margin: 0; color: #596857; }
+.glyph {
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 13vw, 68px);
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: var(--light-green);
+  color: var(--green);
+  font: 36px EduKai, serif;
+}
