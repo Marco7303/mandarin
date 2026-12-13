@@ -38,6 +38,7 @@
 .choice input[type="checkbox"]:checked + span svg { visibility: visible; }
 .choice input:disabled:checked + span { cursor: default; }
 .note { margin: -12px 0 0; color: #596857; font-size: 13px; }
+.note a { text-decoration: underline; text-underline-offset: 2px; }
 .footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .footer > span { margin-right: auto; color: #596857; font-size: 13px; display: inline-flex; align-items: center; gap: 5px; }
 .roundHeader { color: #596857; font-size: 13px; }
@@ -104,11 +105,3 @@
 .result { padding: 14px 0; text-align: center; }
 .result p { margin: 10px 0 0; color: #596857; }
 .result strong { color: var(--green); font-size: 36px; letter-spacing: -.035em; }
-.audioLink {
-  display: inline-block;
-  margin: 16px 0 0;
-  color: var(--green);
-  font-size: 13px;
-  text-underline-offset: 3px;
-}
-.audioLink:hover { text-decoration: underline; }

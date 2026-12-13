@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { levels, makeRound, numberText, roundSize, type Level } from './questions';
-import { mandarinVoice } from './voice';
+import { existsSync } from 'node:fs';
+import { recordedNumbers, recordingUrl } from './recordings';
 
 describe('Mandarin numbers', () => {
   it.each([
+    [0, '零', 'líng'],
     [1, '一', 'yī'],
     [10, '十', 'shí'],
     [14, '十四', 'shí sì'],
@@ -22,8 +24,8 @@ describe('Mandarin numbers', () => {
     const { min, max } = levels[level];
     for (let trial = 0; trial < 50; trial++) {
       const round = makeRound(level);
-      expect(round).toHaveLength(roundSize);
-      expect(new Set(round.map(q => q.answer)).size).toBe(roundSize);
+      expect(round).toHaveLength(roundSize(level));
+      expect(new Set(round.map(q => q.answer)).size).toBe(roundSize(level));
       for (const { answer, options } of round) {
         expect(new Set(options).size).toBe(4);
         expect(options).toContain(answer);
@@ -41,13 +43,21 @@ describe('Mandarin numbers', () => {
     }
   });
 
-  it('prefers a local Taiwan voice, then another local Mandarin voice', () => {
-    const local = { lang: 'zh-CN', localService: true } as SpeechSynthesisVoice;
-    const taiwan = { lang: 'zh-Hant-TW', localService: true } as SpeechSynthesisVoice;
-    const remote = { lang: 'zh-TW', localService: false } as SpeechSynthesisVoice;
-    const cantonese = { lang: 'zh-HK', localService: true } as SpeechSynthesisVoice;
-    expect(mandarinVoice([remote, cantonese, local, taiwan])).toBe(taiwan);
-    expect(mandarinVoice([remote, cantonese, local])).toBe(local);
-    expect(mandarinVoice([remote, cantonese])).toBeUndefined();
+  it.each(Object.keys(levels) as Level[])('only chooses recorded answers for %s listening rounds', level => {
+    const pool = recordedNumbers[level];
+    for (const value of pool) {
+      expect(value).toBeGreaterThanOrEqual(levels[level].min);
+      expect(value).toBeLessThanOrEqual(levels[level].max);
+      expect(existsSync(`public${recordingUrl(level, value)}`)).toBe(true);
+    }
+    const round = makeRound(level, true);
+    const answers = new Set(round.map(question => question.answer));
+    expect(answers.size).toBe(roundSize(level));
+    expect([...answers].every(answer => pool.includes(answer))).toBe(true);
+    if (level === 'easy') expect(answers).toContain(0);
+    if (level === 'hard') {
+      expect([...answers].filter(value => value < 1_000)).toHaveLength(3);
+      expect([...answers].filter(value => value >= 10_000)).toHaveLength(4);
+    }
   });
 });

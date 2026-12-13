@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight, Check, Headphones, RotateCcw, Volume2, X } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ArrowLeft, ArrowRight, Check, RotateCcw, Volume2, X } from 'lucide-react';
 import { levels, makeRound, numberText, roundSize, type Level, type Question } from './questions';
-import { getLocalMandarinVoice, subscribeToVoices } from './voice';
+import { recordingUrl } from './recordings';
 import styles from './numbers-game.module.css';
 
 const modes = { listen: 'Listen & choose', read: 'Read & choose' } as const;
@@ -17,7 +17,7 @@ const displayNumber = new Intl.NumberFormat('en');
 function Choices<Key extends string>({ label, value, choices, onChange }: {
   label: string;
   value: Key;
-  choices: ReadonlyArray<{ key: Key; label: string; detail?: string; disabled?: boolean }>;
+  choices: ReadonlyArray<{ key: Key; label: string; detail?: string }>;
   onChange: (value: Key) => void;
 }) {
   return <fieldset className={styles.field}>
@@ -25,7 +25,7 @@ function Choices<Key extends string>({ label, value, choices, onChange }: {
     <div className={styles.choices}>
       {choices.map(choice => <label className={styles.choice} key={choice.key}>
         <input type="radio" name={label} value={choice.key} checked={value === choice.key}
-          disabled={choice.disabled} onChange={() => onChange(choice.key)}/>
+          onChange={() => onChange(choice.key)}/>
         <span>{choice.label}{choice.detail && <small>{choice.detail}</small>}</span>
       </label>)}
     </div>
@@ -59,17 +59,15 @@ function MandarinNumber({ value, showChinese = true, showPinyin = true }: {
 }
 
 export default function NumbersGame() {
-  const canListen = useSyncExternalStore(subscribeToVoices, () => Boolean(getLocalMandarinVoice()), () => false);
-  const [preferredMode, setMode] = useState<Mode>('listen');
+  const [mode, setMode] = useState<Mode>('listen');
   const [readingFormat, setReadingFormat] = useState<ReadingFormat>('both');
   const [answerSelection, setAnswerSelection] = useState<AnswerFormat[]>(['chinese', 'pinyin']);
   const [level, setLevel] = useState<Level>('easy');
   const [round, setRound] = useState<{ mode: Mode; questions: Question[]; answers: number[] } | null>(null);
   const [audioError, setAudioError] = useState(false);
-  const audio = useRef<SpeechSynthesisUtterance | null>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const start = useRef<HTMLButtonElement>(null);
-  const mode = canListen ? preferredMode : 'read';
   const index = round?.answers.length ?? 0;
   const [answered, setAnswered] = useState(false);
   const questionIndex = answered ? index - 1 : index;
@@ -78,50 +76,32 @@ export default function NumbersGame() {
   const inRound = round !== null;
 
   useEffect(() => () => {
-    if (audio.current) {
-      audio.current = null;
-      window.speechSynthesis.cancel();
-    }
+    audio.current?.pause();
+    audio.current = null;
   }, []);
   useEffect(() => {
     if (inRound) heading.current?.focus();
   }, [inRound, questionIndex, round?.mode]);
 
   function stopAudio() {
-    if (!audio.current) return;
+    audio.current?.pause();
     audio.current = null;
-    window.speechSynthesis.cancel();
   }
 
   function play(value: number) {
     stopAudio();
-    const voice = getLocalMandarinVoice();
-    if (!voice) {
-      setAudioError(true);
-      return;
-    }
     setAudioError(false);
-    const utterance = new SpeechSynthesisUtterance(numberText(value).chinese);
-    utterance.voice = voice;
-    utterance.lang = voice.lang;
-    utterance.rate = 0.9;
-    audio.current = utterance;
-    utterance.onend = () => { if (audio.current === utterance) audio.current = null; };
-    utterance.onerror = () => {
-      if (audio.current !== utterance) return;
-      audio.current = null;
-      setAudioError(true);
-    };
-    try {
-      window.speechSynthesis.speak(utterance);
-    } catch {
-      audio.current = null;
-      setAudioError(true);
+    const clip = new Audio(recordingUrl(level, value));
+    audio.current = clip;
+    function onError() {
+      if (audio.current === clip) setAudioError(true);
     }
+    clip.addEventListener('error', onError, { once: true });
+    void clip.play().catch(onError);
   }
 
   function startRound(nextMode: Mode) {
-    const questions = makeRound(level);
+    const questions = makeRound(level, nextMode === 'listen');
     stopAudio();
     setAnswered(false);
     setAudioError(false);
@@ -138,10 +118,9 @@ export default function NumbersGame() {
 
   if (!round) return <GameView><section className={styles.panel} aria-label="Round options">
     <Choices<Mode> label="Mode" value={mode} onChange={setMode} choices={[
-      { key: 'listen', label: modes.listen, disabled: !canListen },
+      { key: 'listen', label: modes.listen },
       { key: 'read', label: modes.read },
     ]}/>
-    {mode === 'read' && !canListen && <p className={styles.note}>Listening needs a local Mandarin voice on this device.</p>}
     {mode === 'listen' ? <fieldset className={styles.field}>
       <legend>Show answers in</legend>
       <div className={styles.choices}>
@@ -165,18 +144,22 @@ export default function NumbersGame() {
       key, label: levels[key].label,
       detail: `${displayNumber.format(levels[key].min)}–${displayNumber.format(levels[key].max)}`,
     }))}/>
+    {mode === 'listen' && <p className={styles.note}>
+      {level === 'easy' ? 'Taiwan Mandarin recordings' : 'Selected numbers from archive recordings'}
+      {' · '}<a href="/games-audio/v1/README.txt">Audio credits</a>
+    </p>}
     <div className={styles.footer}>
-      <span>{roundSize} questions</span>
+      <span>{roundSize(level)} questions</span>
       <button className="button primary" ref={start} onClick={() => startRound(mode)}>Start round <ArrowRight size={17} aria-hidden="true"/></button>
     </div>
-  </section><Link className={styles.audioLink} href="/games/numbers/audio" prefetch={false}>Compare audio samples</Link></GameView>;
+  </section></GameView>;
 
   if (!question) {
     const correct = round.answers.filter((answer, position) => answer === round.questions[position].answer).length;
     return <GameView onBack={returnToOptions} backLabel="Round options"><section className={styles.panel}>
       <div className={styles.result}>
         <h2 ref={heading} tabIndex={-1}>Round complete</h2>
-        <p><strong>{correct}/{roundSize}</strong> correct</p>
+        <p><strong>{correct}/{round.questions.length}</strong> correct</p>
       </div>
       <div className={styles.footer}>
         <button className="button primary" onClick={() => startRound(round.mode)}>Play again <RotateCcw size={17} aria-hidden="true"/></button>
@@ -189,8 +172,8 @@ export default function NumbersGame() {
   const nextQuestion = round.questions[index];
 
   return <GameView onBack={returnToOptions}><section className={styles.panel}>
-    <div className={styles.roundHeader}>Question {questionIndex + 1} of {roundSize}</div>
-    <progress className={styles.progress} value={index} max={roundSize} aria-label="Questions answered"/>
+    <div className={styles.roundHeader}>Question {questionIndex + 1} of {round.questions.length}</div>
+    <progress className={styles.progress} value={index} max={round.questions.length} aria-label="Questions answered"/>
     <div className={styles.prompt}>
       <h2 ref={heading} tabIndex={-1}>{listening ? 'Which number do you hear?' : 'Which number is this?'}</h2>
       {listening
@@ -199,7 +182,7 @@ export default function NumbersGame() {
           </button>
         : <div className={styles.reading}><MandarinNumber value={question.answer} showChinese={readingFormat !== 'pinyin'} showPinyin={readingFormat !== 'chinese'}/></div>}
       {listening && audioError && <div className={styles.audioError}>
-        <p role="status">The device voice couldn’t play this number.</p>
+        <p role="status">The recording couldn’t play. Tap Listen to try again.</p>
         <button className="text-button" onClick={() => { setMode('read'); startRound('read'); }}>Start a reading round <ArrowRight size={16} aria-hidden="true"/></button>
       </div>}
     </div>
@@ -229,7 +212,6 @@ export default function NumbersGame() {
       </>}
     </div>
     <div className={styles.footer}>
-      {listening && <span><Headphones size={15} aria-hidden="true"/> Device voice</span>}
       <button className="button primary" disabled={!answered} onClick={() => {
         stopAudio();
         setAudioError(false);

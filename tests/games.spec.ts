@@ -2,14 +2,10 @@ import { expect, test } from '@playwright/test';
 
 test('opens mini-games from mobile navigation and completes a reading round without audio', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  await page.addInitScript(() => {
-    Object.defineProperty(window.speechSynthesis, 'getVoices', { value: () => [] });
-  });
   await page.goto('/');
   await page.getByRole('navigation', { name: 'Mobile navigation' }).getByRole('link', { name: 'Games' }).click();
   await page.getByRole('link', { name: /Numbers/ }).click();
-  await expect(page.getByRole('radio', { name: 'Listen & choose' })).toBeDisabled();
-  await expect(page.getByRole('radio', { name: 'Read & choose' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Read & choose' }).check();
   await page.getByRole('radio', { name: 'Pinyin' }).check();
   await page.getByRole('radio', { name: /Hard/ }).check();
   await page.getByRole('button', { name: 'Start round' }).click();
@@ -30,38 +26,11 @@ test('opens mini-games from mobile navigation and completes a reading round with
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
 
-test('uses a Taiwan voice, replays, and offers reading if playback fails', async ({ page }) => {
-  await page.addInitScript(() => {
-    class TestUtterance {
-      lang = '';
-      onerror?: () => void;
-      constructor(readonly text: string) {}
-    }
-    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: TestUtterance });
-    const speech = window.speechSynthesis;
-    Object.defineProperty(speech, 'getVoices', { value: () => [{ lang: 'zh-TW', localService: true }] });
-    Object.defineProperty(speech, 'speak', { value: (utterance: TestUtterance) => {
-      const root = document.documentElement;
-      root.dataset.spoken = utterance.text;
-      root.dataset.voice = utterance.lang;
-      root.dataset.plays = String(Number(root.dataset.plays || 0) + 1);
-      if (root.dataset.plays === '3') utterance.onerror?.();
-    } });
-  });
+test('offers reading after a recording fails and preserves answer formats on exit', async ({ page }) => {
+  await page.route('**/games-audio/v1/*.mp3', route => route.abort());
   await page.goto('/games/numbers');
-  await expect(page.getByRole('radio', { name: 'Listen & choose' })).toBeChecked();
   await page.getByRole('button', { name: 'Start round' }).click();
-  const root = page.locator('html');
-  await expect(root).toHaveAttribute('data-voice', 'zh-TW');
-  await expect(root).toHaveAttribute('data-plays', '1');
-  const spoken = await root.getAttribute('data-spoken');
-  await page.getByRole('button', { name: 'Listen', exact: true }).click();
-  await expect(root).toHaveAttribute('data-plays', '2');
-  await expect(root).toHaveAttribute('data-spoken', spoken!);
-  await page.getByRole('group', { name: 'Answers' }).getByRole('button', { name: new RegExp(spoken!) }).click();
-  await expect(page.getByRole('status')).toContainText('Correct!');
-  await page.getByRole('button', { name: 'Next question' }).click();
-  await expect(page.getByText('The device voice couldn’t play this number.')).toBeVisible();
+  await expect(page.getByText('The recording couldn’t play. Tap Listen to try again.')).toBeVisible();
   await page.getByRole('button', { name: 'Start a reading round' }).click();
   await expect(page.getByRole('heading', { name: 'Which number is this?' })).toBeVisible();
 
@@ -93,35 +62,64 @@ test('uses a Taiwan voice, replays, and offers reading if playback fails', async
   await expect(page).toHaveURL(/\/games$/);
 });
 
-test('compares static number audio without an installed voice', async ({ page }) => {
+test('plays Taiwan recordings for every Easy number, including zero', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.addInitScript(() => {
-    Object.defineProperty(window.speechSynthesis, 'getVoices', { value: () => [] });
-  });
-  const files: string[] = [];
-  page.on('request', request => {
-    const pathname = new URL(request.url()).pathname;
-    if (pathname.startsWith('/games-audio/')) files.push(pathname);
+    Object.defineProperty(window, 'speechSynthesis', { value: undefined });
   });
   await page.goto('/games/numbers');
-  await page.getByRole('link', { name: 'Compare audio samples' }).click();
-  await expect(page.getByRole('heading', { name: 'Compare number audio' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Device voice for 6,505', exact: true })).toBeDisabled();
-  expect(files).toEqual([]);
+  await expect(page.getByText('11 questions')).toBeVisible();
+  const start = page.getByRole('button', { name: 'Start round' });
+  const answers = page.getByRole('group', { name: 'Answers' }).getByRole('button');
+  const values = new Set<number>();
+  await page.getByRole('checkbox', { name: 'Digits' }).check();
+  await page.getByRole('checkbox', { name: 'Characters' }).uncheck();
+  await page.getByRole('checkbox', { name: 'Pinyin' }).uncheck();
 
-  const sources = [
-    ['Taiwan recording for 4', 'taiwan-4'],
-    ['Pre-generated voice for 14', 'synthetic-14'],
-    ['Archive recording for 11,111', 'archive-11111'],
-  ];
-  for (const [label, clip] of sources) {
-    const response = page.waitForResponse(response => response.url().endsWith(`/${clip}.mp3`));
-    await page.getByRole('button', { name: label, exact: true }).click();
-    expect((await response).ok()).toBe(true);
-    await expect(page.locator('audio')).toHaveJSProperty('error', null);
+  for (let question = 1; question <= 11; question++) {
+    const request = page.waitForResponse(response => /\/taiwan-\d+\.mp3$/.test(response.url()));
+    await (question === 1 ? start : page.getByRole('button', { name: 'Next question' })).click();
+    const response = await request;
+    expect(response.ok()).toBe(true);
+    const value = Number(response.url().match(/taiwan-(\d+)\.mp3$/)?.[1]);
+    values.add(value);
+    await answers.getByText(String(value), { exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('Correct!');
+    if (value === 0) await expect(page.getByRole('status')).toContainText('líng');
   }
-  await expect(page.locator('audio')).toHaveCount(1);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-  await page.getByRole('link', { name: 'Numbers', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Start round' })).toBeVisible();
+  expect([...values].sort((left, right) => left - right)).toEqual(Array.from({ length: 11 }, (_, value) => value));
+  await page.getByRole('button', { name: 'See score' }).click();
+  await expect(page.getByText('11/11')).toBeVisible();
+});
+
+test('plays archive recordings at Medium and Hard and can replay them', async ({ page }) => {
+  await page.addInitScript(() => {
+    const BrowserAudio = window.Audio;
+    window.Audio = new Proxy(BrowserAudio, {
+      construct(target, args) {
+        const audio = Reflect.construct(target, args) as HTMLAudioElement;
+        audio.addEventListener('playing', () => document.documentElement.dataset.playing = audio.src);
+        audio.addEventListener('pause', () => delete document.documentElement.dataset.playing);
+        return audio;
+      },
+    });
+  });
+  await page.goto('/games/numbers');
+  const root = page.locator('html');
+  const listen = page.getByRole('button', { name: 'Listen', exact: true });
+  for (const [difficulty, min] of [['Medium', 11], ['Hard', 101]] as const) {
+    await page.getByRole('radio', { name: new RegExp(difficulty) }).check();
+    const request = page.waitForResponse(response => /\/archive-\d+\.mp3$/.test(response.url()));
+    await page.getByRole('button', { name: 'Start round' }).click();
+    const response = await request;
+    expect(response.ok()).toBe(true);
+    const source = response.url();
+    expect(Number(source.match(/archive-(\d+)\.mp3$/)?.[1])).toBeGreaterThanOrEqual(min);
+    await expect(root).toHaveAttribute('data-playing', source);
+    await listen.click();
+    await expect(root).toHaveAttribute('data-playing', source);
+    await page.getByRole('button', { name: 'End round' }).click();
+    await expect(root).not.toHaveAttribute('data-playing');
+  }
+  expect((await page.goto('/games/numbers/audio'))?.status()).toBe(404);
 });

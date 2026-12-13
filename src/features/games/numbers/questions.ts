@@ -1,12 +1,18 @@
+import { recordedNumbers } from './recordings';
+
 export const levels = {
-  easy: { label: 'Easy', min: 1, max: 10 },
+  easy: { label: 'Easy', min: 0, max: 10 },
   medium: { label: 'Medium', min: 1, max: 100 },
   hard: { label: 'Hard', min: 101, max: 99_999 },
 } as const;
 
 export type Level = keyof typeof levels;
 export type Question = { answer: number; options: number[] };
-export const roundSize = 10;
+const standardRoundSize = 10;
+
+export function roundSize(level: Level) {
+  return level === 'easy' ? recordedNumbers.easy.length : standardRoundSize;
+}
 
 const digits = [
   ['零', 'líng'], ['一', 'yī'], ['二', 'èr'], ['三', 'sān'], ['四', 'sì'],
@@ -15,6 +21,7 @@ const digits = [
 const places = [['', ''], ['十', 'shí'], ['百', 'bǎi'], ['千', 'qiān'], ['萬', 'wàn']] as const;
 
 export function numberText(value: number) {
+  if (value === 0) return { chinese: digits[0][0], pinyin: digits[0][1] };
   const parts: (readonly [string, string])[] = [];
   let pendingZero = false;
   for (let place = places.length - 1; place >= 0; place--) {
@@ -72,10 +79,24 @@ function makeQuestion(answer: number, level: Level): Question {
   return { answer, options: shuffled([answer, ...options]) };
 }
 
-export function makeRound(level: Level): Question[] {
+export function makeRound(level: Level, listening = false): Question[] {
   const { min, max } = levels[level];
-  const answers = level === 'hard'
-    ? [...sample(min, 999, 3), ...sample(1_000, 9_999, 3), ...sample(10_000, max, 4)]
-    : sample(min, max, roundSize);
+  let answers: readonly number[];
+  if (level === 'easy') {
+    answers = recordedNumbers.easy;
+  } else if (listening) {
+    const pool = recordedNumbers[level];
+    answers = level === 'hard'
+      ? [
+          ...shuffled(pool.filter(value => value < 1_000)).slice(0, 3),
+          ...shuffled(pool.filter(value => value >= 1_000 && value < 10_000)).slice(0, 3),
+          ...shuffled(pool.filter(value => value >= 10_000)).slice(0, 4),
+        ]
+      : shuffled(pool).slice(0, standardRoundSize);
+  } else {
+    answers = level === 'hard'
+      ? [...sample(min, 999, 3), ...sample(1_000, 9_999, 3), ...sample(10_000, max, 4)]
+      : sample(min, max, standardRoundSize);
+  }
   return shuffled(answers).map(answer => makeQuestion(answer, level));
 }
