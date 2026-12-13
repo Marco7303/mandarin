@@ -44,17 +44,19 @@ export function markSyllable(base: string, tone: number) {
         return base;
     return base.slice(0, index) + marks[base[index]][tone - 1] + base.slice(index + 1);
 }
-function segments(token: string, count?: number): string[] | undefined {
-    const memo = new Map<string, string[] | undefined>();
-    function visit(rest: string, remaining?: number): string[] | undefined {
+function segments(token: string, count?: number, requireUnique = false): string[] | undefined {
+    const limit = requireUnique ? 2 : 1;
+    const memo = new Map<string, string[][]>();
+    function visit(rest: string, remaining?: number): string[][] {
         if (!rest)
-            return remaining === undefined || remaining === 0 ? [] : undefined;
+            return remaining === undefined || remaining === 0 ? [[]] : [];
         if (remaining === 0)
-            return undefined;
+            return [];
         const key = rest + ':' + remaining;
-        if (memo.has(key))
-            return memo.get(key);
-        for (let n = Math.min(6, rest.length); n >= 1; n--) {
+        const cached = memo.get(key);
+        if (cached) return cached;
+        const results: string[][] = [];
+        for (let n = Math.min(6, rest.length); n >= 1 && results.length < limit; n--) {
             const part = rest.slice(0, n);
             const { base } = stripMarks(part);
             if (!syllables.has(base))
@@ -62,19 +64,18 @@ function segments(token: string, count?: number): string[] | undefined {
             // A syllable can contain only one tone-bearing vowel.
             if ([...part].filter(c => Object.values(marks).some(v => v.includes(c))).length > 1)
                 continue;
-            const tail = visit(rest.slice(n), remaining === undefined ? undefined : remaining - 1);
-            if (tail) {
-                const result = [part, ...tail];
-                memo.set(key, result);
-                return result;
+            for (const tail of visit(rest.slice(n), remaining === undefined ? undefined : remaining - 1)) {
+                results.push([part, ...tail]);
+                if (results.length === limit) break;
             }
         }
-        memo.set(key, undefined);
-        return undefined;
+        memo.set(key, results);
+        return results;
     }
-    return visit(token, count);
+    const candidates = visit(token, count);
+    return candidates.length === 1 ? candidates[0] : undefined;
 }
-export function normalizePinyin(input: string, characterCount?: number): PinyinResult {
+export function normalizePinyin(input: string, characterCount?: number, requireUnique = false): PinyinResult {
     const cleaned = input.trim().toLowerCase().normalize('NFC').replace(/u:/g, 'ü').replace(/v/g, 'ü');
     const tokenPattern = /[a-züāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]+[0-5]?/g;
     const tokens = cleaned.match(tokenPattern) ?? [];
@@ -84,7 +85,9 @@ export function normalizePinyin(input: string, characterCount?: number): PinyinR
         if (/[0-5]$/.test(token))
             pieces.push(token);
         else {
-            const split = segments(token, syllables.has(stripMarks(token).base) ? undefined : tokens.length === 1 ? characterCount : undefined);
+            const single = syllables.has(stripMarks(token).base);
+            const count = single ? (requireUnique ? 1 : undefined) : tokens.length === 1 ? characterCount : undefined;
+            const split = segments(token, count, requireUnique);
             if (!split) {
                 valid = false;
                 pieces.push(token);

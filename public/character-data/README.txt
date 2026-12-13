@@ -11,6 +11,10 @@ The versioned manifest records the official input URL and SHA-256.
 Mori extracts selected fields, retains explanations and component roles only
 for entries marked verified, enriches components with source glosses, selects
 up to six traditional-form common words, and groups records by Unicode block.
+Display readings use the highest-frequency pinyin in the same dump for the
+exact character or component form. Two readings were checked separately:
+𣦼 cán: https://www.dong-chinese.com/wiki/%F0%A3%A6%BC
+广 yǎn (roof): https://dict.revised.moe.edu.tw/dictView.jsp?ID=11008&la=1&powerMode=0
 These adapted dictionary files remain available under CC BY-SA 4.0.
 Historical image URLs are references to source material, not bundled images.
 
