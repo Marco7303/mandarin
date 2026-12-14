@@ -18,4 +18,11 @@ describe('cloud validation', () => {
     it('rejects mixed as a fourth star dimension', () => expect(snapshotSchema.safeParse({ ...state, stars: { 'e:mixed': true } }).success).toBe(false));
     it('rejects progress attached to missing entries', () => expect(snapshotSchema.safeParse({ ...state, stars: { 'missing:english': true } }).success).toBe(false));
     it('keeps stars independent for each front', () => expect(snapshotSchema.parse({ ...state, stars: { 'e:english': true } }).stars).toEqual({ 'e:english': true }));
+    it('preserves flags independently of stars and accepts older snapshots', () => {
+        expect(snapshotSchema.parse(state).flags).toBeUndefined();
+        const marked = snapshotSchema.parse({ ...state, stars: { 'e:english': true }, flags: { 'e:pinyin': true } });
+        expect(marked.stars).toEqual({ 'e:english': true });
+        expect(marked.flags).toEqual({ 'e:pinyin': true });
+        expect(snapshotSchema.safeParse({ ...state, flags: { 'missing:pinyin': true } }).success).toBe(false);
+    });
 });

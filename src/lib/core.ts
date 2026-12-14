@@ -58,7 +58,7 @@ export function resetProgress(progress: ProgressMap, entryIds: string[]): Progre
 }
 export function normalizeStudyPreferences<T extends { filter: string; order: string }>(preferences: T): T {
     return { ...preferences,
-        filter: ['Learning', 'Learned', 'All', 'Starred'].includes(preferences.filter) ? preferences.filter : 'Learning',
+        filter: ['Learning', 'Learned', 'All', 'Starred', 'Flagged'].includes(preferences.filter) ? preferences.filter : 'Learning',
         order: ['Random', 'Shuffle'].includes(preferences.order) ? 'Shuffle' : 'Original',
     };
 }
@@ -68,20 +68,21 @@ export type Prompt = {
 };
 export type StudyOptions = {
     prompt: Direction | 'mixed';
-    cards: 'all' | 'learning' | 'learned' | 'starred';
+    cards: 'all' | 'learning' | 'learned' | 'starred' | 'flagged';
     order: 'random' | 'original';
     amount: number | 'all';
 };
-export function buildQueue(entries: Entry[], progress: ProgressMap, stars: StarMap, options: StudyOptions): Prompt[] {
+export function buildQueue(entries: Entry[], progress: ProgressMap, marks: StarMap, options: StudyOptions): Prompt[] {
+    const markedOnly = options.cards === 'starred' || options.cards === 'flagged';
     let queue: Prompt[] = [];
     for (const entry of entries.filter(e => !e.archived)) {
         const choices = options.prompt === 'mixed' ? directions : [options.prompt];
         const eligible = choices.filter(direction => {
             const key = progressKey(entry.id, direction);
-            return options.cards === 'all' || (options.cards === 'learning' && !isLearned(progress[key])) || (options.cards === 'learned' && isLearned(progress[key])) || (options.cards === 'starred' && stars[key]);
+            return options.cards === 'all' || (options.cards === 'learning' && !isLearned(progress[key])) || (options.cards === 'learned' && isLearned(progress[key])) || (markedOnly && marks[key]);
         });
-        // Starred mixed sessions include each explicitly starred front.
-        const selected = options.prompt === 'mixed' && options.cards !== 'starred' && eligible.length
+        // Mixed sessions for marked cards include every marked front.
+        const selected = options.prompt === 'mixed' && !markedOnly && eligible.length
             ? [eligible[Math.floor(Math.random() * eligible.length)]] : eligible;
         queue.push(...selected.map(direction => ({ entryId: entry.id, direction })));
     }

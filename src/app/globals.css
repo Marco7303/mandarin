@@ -842,7 +842,7 @@ h3 {
 }
 .word-list-head,.word-row {
   display:grid;
-  grid-template-columns:1fr 1fr 1.4fr 88px;
+  grid-template-columns:1fr 1fr 1.4fr 132px;
   align-items:center;
   gap:20px;
   padding:14px 10px;
@@ -902,6 +902,9 @@ h3 {
 }
 .is-starred {
   color:#ab9460!important;
+}
+.icon-button.is-flagged {
+  color:var(--green);
 }
 .empty {
   grid-column:1/-1;
@@ -1099,6 +1102,9 @@ fieldset legend {
   justify-content:space-between;
   align-items:center;
   padding:15px 18px 0 27px;
+}
+.flashcard-marks {
+  display:flex;
 }
 .flashcard-top>span {
   font-size:9px;
@@ -1851,7 +1857,7 @@ select {
     grid-template-columns:.8fr 1fr 1.2fr 44px;
     gap:10px;
   }
-  .word-actions .icon-button:first-child {
+  .word-actions .icon-button:not(:last-child) {
     display:none;
   }
   .word-list-head {

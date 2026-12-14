@@ -15,11 +15,12 @@ export const snapshotSchema = z.object({
     entries: z.array(entry).max(20000),
     progress: z.record(promptKey, progress),
     stars: z.record(promptKey, z.boolean()),
+    flags: z.record(promptKey, z.boolean()).optional(),
 }).passthrough().superRefine((state, ctx) => {
     const folders = new Set(state.folders.map(x => x.id));
     const sets = new Set(state.sets.map(x => x.id));
     const entries = new Set(state.entries.map(x => x.id));
-    if ([...Object.keys(state.progress), ...Object.keys(state.stars)].some(key => !entries.has(key.slice(0, key.lastIndexOf(':'))))) {
+    if ([...Object.keys(state.progress), ...Object.keys(state.stars), ...Object.keys(state.flags ?? {})].some(key => !entries.has(key.slice(0, key.lastIndexOf(':'))))) {
         ctx.addIssue({ code: 'custom', message: 'Progress belongs to a missing entry.' });
     }
     if (folders.size !== state.folders.length || sets.size !== state.sets.length || new Set(state.entries.map(x => x.id)).size !== state.entries.length) {
