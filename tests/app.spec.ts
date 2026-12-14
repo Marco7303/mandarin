@@ -241,6 +241,22 @@ test('create and edit vocabulary, aligned pronunciation, independent fronts and 
  await expect(page.getByRole('button',{name:'Reveal answer'})).toContainText('student');
 });
 
+test('import from a set defaults to that set instead of the first set in the library', async ({page}) => {
+ await page.goto('/');
+ await page.getByRole('button',{name:'Create a study set'}).click();
+ await page.getByRole('button',{name:'Continue in this browser',exact:true}).click();
+ await page.getByLabel('Name',{exact:true}).fill('Unit 2');
+ await page.getByRole('button',{name:'Create',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Unit 2.',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Import',exact:true}).click();
+ await page.getByRole('textbox',{name:'Paste vocabulary'}).fill('圖書館\tlibrary\ttúshūguǎn');
+ await page.getByRole('button',{name:'Preview words'}).click();
+ await expect(page.getByLabel('Destination',{exact:true}).locator('option:checked')).toHaveText('Unit 2');
+ await page.getByRole('button',{name:'Import 1 words',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Unit 2.',exact:true})).toBeVisible();
+ await expect(page.locator('.word-row')).toHaveText(/圖書館/);
+});
+
 test('CSV and supplied workbook import through preview',async({page})=>{
  await page.goto('/');
  await page.getByRole('button',{name:'All sets',exact:false}).first().click();

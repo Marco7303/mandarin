@@ -412,6 +412,8 @@ export default function MandarinApp({ shareId, previewDemo }: { shareId?: string
     const recentSets = [...activeSets].sort((a, b) => setRecency.get(b.id)! - setRecency.get(a.id)!).slice(0, 3);
     const selectedEntries = entries.filter(e => selectedSets.includes(e.setId));
     const activeSet = data.sets.find(s => s.id === selectedSets[0]);
+    const importDestinationSets = screen === 'detail' && activeSet && !activeSets.some(set => set.id === activeSet.id)
+        ? [...activeSets, activeSet] : activeSets;
     const current = queue[index];
     const currentEntry = entries.find(e => e.id === current?.entryId);
     const reviewedToday = Object.values(data.progress).filter(p => p.lastReviewed?.slice(0, 10) === today()).length;
@@ -618,7 +620,7 @@ export default function MandarinApp({ shareId, previewDemo }: { shareId?: string
       </>}
       {screen === 'detail' && activeSet && <>
         <button className="back-link" onClick={() => navigate('sets')}><ArrowLeft size={16}/>{activeFolder === 'all' ? 'All sets' : data.folders.find(f => f.id === activeFolder)?.name || 'All sets'}</button><div className="page-heading"><div><div className="eyebrow">{data.folders.find(f => f.id === activeSet.folderId)?.name}</div><h1>{activeSet.name}<span className="accent">.</span></h1><p>{selectedEntries.length} words</p></div><button className="button primary" onClick={() => setup()}>Study set <ArrowRight size={18}/></button></div>
-        <div className="collection-toolbar"><div className="search"><Search size={18}/><input aria-label="Search words" placeholder="Search Chinese, pinyin, English…" value={query} onChange={e => setQuery(e.target.value)}/></div><div className="heading-actions"><button className="button subtle" onClick={() => openShare(activeSet.id)}><Share2 size={17}/>Share</button><button className="button subtle" onClick={() => resetSet(activeSet.id)}><RotateCcw size={17}/>Reset progress</button><button className="button subtle" onClick={() => { setDestination(activeSet.id); setDestination(activeSets[0]?.id || 'new'); setImportFolder(folders[0]?.id || ''); setImportResult(null); setModal('import'); }}><Upload size={17}/>Import</button><button className="button secondary" onClick={() => editEntry()}><Plus size={17}/>Add word</button></div></div>
+        <div className="collection-toolbar"><div className="search"><Search size={18}/><input aria-label="Search words" placeholder="Search Chinese, pinyin, English…" value={query} onChange={e => setQuery(e.target.value)}/></div><div className="heading-actions"><button className="button subtle" onClick={() => openShare(activeSet.id)}><Share2 size={17}/>Share</button><button className="button subtle" onClick={() => resetSet(activeSet.id)}><RotateCcw size={17}/>Reset progress</button><button className="button subtle" onClick={() => { setDestination(activeSet.id); setImportFolder(folders[0]?.id || ''); setImportResult(null); setModal('import'); }}><Upload size={17}/>Import</button><button className="button secondary" onClick={() => editEntry()}><Plus size={17}/>Add word</button></div></div>
         <dl className="set-learning-summary" aria-label="Learned words by front">
           {directions.map(direction => <div key={direction}>
             <dt>{labels[direction]}</dt>
@@ -721,7 +723,7 @@ export default function MandarinApp({ shareId, previewDemo }: { shareId?: string
         }
         finally {
             setImportBusy(false);
-        } }} onChange={setImportResult} onBack={() => setImportResult(null)} destination={destination} setDestination={setDestination} sets={activeSets} importName={importName} setImportName={setImportName} folders={folders} importFolder={importFolder} setImportFolder={setImportFolder} onImport={() => { const result = importResult as ImportResult; const valid = result.entries; if (!valid.length)
+        } }} onChange={setImportResult} onBack={() => setImportResult(null)} destination={destination} setDestination={setDestination} sets={importDestinationSets} importName={importName} setImportName={setImportName} folders={folders} importFolder={importFolder} setImportFolder={setImportFolder} onImport={() => { const result = importResult as ImportResult; const valid = result.entries; if (!valid.length)
             return; const setId = destination === 'new' ? uid() : destination; const folderId = folders.some(f => f.id === importFolder) ? importFolder : folders[0]?.id || uid(); update(d => ({ ...d, folders: destination === 'new' && !d.folders.some(f => f.id === folderId) ? [...d.folders, { id: folderId, name: 'My collection' }] : d.folders, sets: destination === 'new' ? [...d.sets, { id: setId, folderId, name: importName || 'Imported set' }] : d.sets, entries: [...d.entries, ...valid.map(e => ({ ...makeEntry({ ...e, alignment: undefined }, setId), id: uid(), setId }))] })); closeModal(); openSet(setId); notify(`${valid.length} words imported`); }}/>}</>}
     </section></div>}
   </div>;
