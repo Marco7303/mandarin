@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Pause, Play, RotateCcw } from 'lucide-react';
-import { charactersIn, characterSource, loadCharacter, loadCharacterStrokes, type CharacterDetail, type CharacterStrokes } from '@/lib/characters';
+import { characterChoices, charactersIn, characterSource, loadCharacter, loadCharacterStrokes, type CharacterDetail, type CharacterStrokes } from '@/lib/characters';
 
 const roles: Record<string, string> = {
     meaning: 'Meaning', sound: 'Sound', iconic: 'Visual origin', remnant: 'Partial form',
@@ -10,29 +10,54 @@ const roles: Record<string, string> = {
 };
 
 /** Supplemental reference stays behind a disclosure and never exposes an unrevealed answer. */
-export function CharacterExplorer({ word }: { word: string }) {
+type CharacterChoice = { character: string; pinyin: string };
+export function CharacterExplorer({ word, pinyin = '', alignment, alignmentReview }: {
+    word: string;
+    pinyin?: string;
+    alignment?: CharacterChoice[];
+    alignmentReview?: boolean;
+}) {
     const [open, setOpen] = useState(false);
-    const characters = charactersIn(word);
-    if (!characters.length) return null;
+    if (!charactersIn(word).length) return null;
     return <details className="character-explorer" onToggle={event => setOpen(event.currentTarget.open)}
         onKeyDown={event => event.stopPropagation()} onTouchStart={event => event.stopPropagation()} onTouchEnd={event => event.stopPropagation()}>
         <summary><BookOpen size={15}/><span>Character details</span><ChevronDown size={15}/></summary>
-        {open && <CharacterBrowser key={word} characters={characters}/>}
+        {open && <CharacterBrowser key={word} choices={characterChoices(word, pinyin, alignment, alignmentReview)}/>}
     </details>;
 }
 
-function CharacterBrowser({ characters }: { characters: string[] }) {
-    const [selected, setSelected] = useState(characters[0]);
+function CharacterBrowser({ choices }: { choices: CharacterChoice[] }) {
+    const [index, setIndex] = useState(0);
+    const [component, setComponent] = useState('');
+    const choice = choices[index] ?? choices[0];
+    const character = component || choice.character;
+    const reading = component ? '' : choice.pinyin;
+    const componentIndex = choices.findIndex(item => item.character === component);
     return <div className="character-reference">
         <div className="character-picker" role="group" aria-label="Choose a character">
-            {characters.map(character => <button type="button" key={character} className="chinese" lang="zh-Hant" aria-pressed={selected === character} aria-label={`Explore ${character}`} onClick={() => setSelected(character)}>{character}</button>)}
-            {!characters.includes(selected) && <button type="button" className="chinese" lang="zh-Hant" aria-pressed="true" aria-label={`Explore ${selected}`}>{selected}</button>}
+            {choices.map(({ character, pinyin }, position) => {
+                const needsReading = choices.some(other => other.character === character && other.pinyin !== pinyin);
+                return <button type="button" key={position} className="chinese" lang="zh-Hant-TW"
+                    aria-pressed={component ? componentIndex === position : choice === choices[position]}
+                    aria-label={`Explore ${character}${needsReading ? ` (${pinyin})` : ''}`}
+                    onClick={() => { setIndex(position); setComponent(''); }}>
+                    {character}{needsReading && <small lang="zh-Latn-pinyin">{pinyin}</small>}
+                </button>;
+            })}
+            {component && componentIndex < 0 && <button type="button" className="chinese" lang="zh-Hant-TW" aria-pressed="true" aria-label={`Explore ${component}`}>{component}</button>}
         </div>
-        <CharacterEntry key={selected} character={selected} onSelect={setSelected}/>
+        <CharacterEntry key={character} character={character} reading={reading} onSelect={setComponent}/>
     </div>;
 }
 
-function CharacterEntry({ character, onSelect }: { character: string; onSelect: (character: string) => void }) {
+function CharacterReading({ reading, fromCard }: { reading: string; fromCard: boolean }) {
+    return <p className="character-reading">
+        <span lang="zh-Latn-pinyin" translate="no">{reading}</span>
+        <small>{fromCard ? 'On this card' : 'Dictionary reading'}</small>
+    </p>;
+}
+
+function CharacterEntry({ character, reading, onSelect }: { character: string; reading: string; onSelect: (character: string) => void }) {
     const [data, setData] = useState<CharacterDetail | null | undefined>();
     const [error, setError] = useState(false);
     const [attempt, setAttempt] = useState(0);
@@ -43,13 +68,21 @@ function CharacterEntry({ character, onSelect }: { character: string; onSelect: 
     }, [character, attempt]);
     if (error) return <div className="character-message" role="status"><p>Character details couldn’t load. If you’re offline, open them once online first.</p><button type="button" className="text-button" onClick={() => { setError(false); setAttempt(value => value + 1); }}>Try again</button></div>;
     if (data === undefined) return <p className="character-message" role="status">Loading character details…</p>;
-    if (data === null) return <div className="character-message"><p>No local reference for this character.</p><a href={characterSource(character)} target="_blank" rel="noreferrer">Look up {character} on Dong Chinese <ExternalLink size={13}/></a></div>;
+    if (data === null) return <div className="character-message">{reading && <CharacterReading reading={reading} fromCard/>}<p>No local reference for this character.</p><a href={characterSource(character)} target="_blank" rel="noreferrer">Look up {character} on Dong Chinese <ExternalLink size={13}/></a></div>;
+    const visibleReading = reading || data.pinyin;
     return <article aria-label={`Character reference for ${character}`}>
-        <header className="character-overview"><strong className="chinese" lang="zh-Hant">{character}</strong><div><h3>{data.meaning || 'Character reference'}</h3><span>{data.verified ? 'Verified on Dong Chinese' : 'Basic dictionary entry · explanation not verified'}</span></div></header>
+        <header className="character-overview">
+            <strong className="chinese" lang="zh-Hant-TW">{character}</strong>
+            <div>
+                {data.meaning && <h3>{reading && reading !== data.pinyin && <small>Dictionary gloss</small>}{data.meaning}</h3>}
+                {visibleReading && <CharacterReading reading={visibleReading} fromCard={!!reading}/>}
+                <span>{data.verified ? 'Verified on Dong Chinese' : 'Basic dictionary entry · explanation not verified'}</span>
+            </div>
+        </header>
         {data.verified && (data.hint || data.components.length > 0) && <section className="character-section"><h4>Components & meaning</h4>{data.hint && <p>{data.hint}</p>}{data.originalMeaning && <p><span className="character-caption">Original meaning:</span> {data.originalMeaning}</p>}
             {data.components.length > 0 && <ul className="component-list">{data.components.map((part, index) => <li key={index}>
                 <button type="button" className="component-glyph chinese" lang="zh-Hant" disabled={charactersIn(part.character).length !== 1 || [...part.character].length !== 1} aria-label={`Explore component ${part.character}`} onClick={() => onSelect(part.character)}>{part.character || '？'}</button>
-                <div><div className="component-description"><strong>{part.meaning || 'Component'}</strong><span>{part.roles.map(role => roles[role] || 'Uncertain role').join(' · ')}</span></div>{part.hint && <p>{part.hint}</p>}</div>
+                <div><div className="component-description"><strong>{part.meaning || 'Component'}</strong>{part.pinyin && <span className="component-pinyin" lang="zh-Latn-pinyin" translate="no">{part.pinyin}</span>}<span>{part.roles.map(role => roles[role] || 'Uncertain role').join(' · ')}</span></div>{part.hint && <p>{part.hint}</p>}</div>
             </li>)}</ul>}
         </section>}
         {data.hasStrokes && <StrokeSection character={character}/>}

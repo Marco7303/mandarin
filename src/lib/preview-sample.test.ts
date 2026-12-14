@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { createPreviewSample, isWritingPreview, needsPreviewSample } from './preview-sample';
+import { createPreviewSample, isCharacterPinyinPreview, isWritingPreview, needsPreviewSample } from './preview-sample';
 import { CHARACTER_DATA_VERSION } from './character-data-version';
 import { writingCharacters } from './writing';
 
@@ -10,6 +10,14 @@ describe('preview sample library', () => {
         for (const env of ['production', 'development', undefined]) expect(isWritingPreview(env, 'feature/writing-practice')).toBe(false);
         expect(isWritingPreview('preview', 'main')).toBe(false);
         expect(isWritingPreview('preview')).toBe(false);
+    });
+    it('includes a character-pinyin sample only for that preview branch', () => {
+        expect(isCharacterPinyinPreview('preview', 'feature/character-pinyin')).toBe(true);
+        expect(isCharacterPinyinPreview('production', 'feature/character-pinyin')).toBe(false);
+        expect(isCharacterPinyinPreview('preview', 'main')).toBe(false);
+        const sample = createPreviewSample('character-pinyin');
+        expect(sample.entries.map(entry => entry.traditional)).toEqual(['餐廳', '銀行', '行走', '謝謝']);
+        expect(sample.entries[1].alignment[1].pinyin).toBe('háng');
     });
     it('only fills empty guest libraries, including previously saved empty libraries', () => {
         expect(needsPreviewSample(true, 'guest', 0, 0)).toBe(true);

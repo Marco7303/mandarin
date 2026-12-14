@@ -2827,6 +2827,11 @@ select {
 .character-picker { display:flex; gap:7px; overflow-x:auto; padding:4px 1px 15px; }
 .character-picker button { flex-shrink:0; width:45px; height:45px; border:1px solid #e1e6da; border-radius:9px; font-size:27px; }
 .character-picker button[aria-pressed=true] { background:#edf2e7; border-color:#859b76; color:#456137; }
+.character-picker button small { display:block; font:500 10px/1.2 'Avenir Next',Avenir,'Segoe UI',sans-serif; }
+.character-reading { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; margin:3px 0 0; }
+.character-reading span, .component-description>.component-pinyin { font-size:14px; font-weight:500; color:var(--green); }
+.character-reading small, .character-overview h3 small { font-size:11px; font-weight:400; color:#65745d; }
+.character-overview h3 small { display:block; margin-bottom:2px; }
 .character-overview { display:flex; align-items:center; gap:17px; margin:4px 0 18px; }
 .character-overview>strong { font-size:57px; font-weight:normal; line-height:1.1; }
 .character-overview h3 { font-size:17px; font-weight:500; margin:0; }

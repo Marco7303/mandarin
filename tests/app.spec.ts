@@ -41,6 +41,38 @@ test('new visitors can import directly into an empty library', async ({page}) =>
  expect(saved.entries[0].setId).toBe(saved.sets[0].id);
 });
 
+test('character details pair contextual pinyin with traditional characters and show component readings', async ({page}) => {
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/');
+ await page.getByRole('navigation',{name:'Mobile navigation'}).getByRole('button',{name:'Sets',exact:true}).click();
+ await page.getByRole('button',{name:'Import',exact:true}).click();
+ await page.getByRole('textbox',{name:'Paste vocabulary'}).fill('餐廳\trestaurant\tcāntīng\n銀行\tbank\tyín háng');
+ await page.getByRole('button',{name:'Preview words'}).click();
+ await page.getByRole('button',{name:'Import 2 words',exact:true}).click();
+ await page.getByRole('button',{name:'Study set',exact:true}).click();
+ await page.getByRole('button',{name:'Start studying',exact:true}).click();
+ await expect(page.locator('.character-explorer')).toHaveCount(0);
+ await page.getByRole('button',{name:'Reveal answer',exact:true}).click();
+ await page.getByText('Character details',{exact:true}).click();
+ const restaurant = page.getByRole('article',{name:'Character reference for 餐'});
+ await expect(restaurant.locator('.character-reading')).toHaveText('cānOn this card');
+ await expect(restaurant.getByRole('listitem').filter({hasText:'𣦼'})).toContainText('cán');
+ await restaurant.getByRole('button',{name:'Explore component 食',exact:true}).click();
+ await expect(page.getByRole('article',{name:'Character reference for 食'}).locator('.character-reading')).toHaveText('shíDictionary reading');
+ await page.getByRole('button',{name:'Explore 廳',exact:true}).click();
+ const hall = page.getByRole('article',{name:'Character reference for 廳'});
+ await expect(hall.locator('.character-reading')).toHaveText('tīngOn this card');
+ await expect(hall.getByRole('listitem').filter({hasText:'广'})).toContainText('yǎn');
+ await page.getByRole('button',{name:'Know',exact:true}).click();
+ await page.getByRole('button',{name:'Reveal answer',exact:true}).click();
+ await page.getByText('Character details',{exact:true}).click();
+ await page.getByRole('button',{name:'Explore 行',exact:true}).click();
+ const bank = page.getByRole('article',{name:'Character reference for 行'});
+ await expect(bank.locator('.character-reading')).toHaveText('hángOn this card');
+ await expect(bank.getByRole('heading',{level:3})).toContainText('Dictionary gloss');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
 test.describe('existing libraries', () => {
  test.beforeEach(async ({page}) => { await installExistingLibrary(page); });
 

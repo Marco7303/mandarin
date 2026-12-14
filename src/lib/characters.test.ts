@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import seed from '@/data/unit1.json';
-import { CHARACTER_DATA_ROOT, characterShard, characterSource, charactersIn, type CharacterDetail, type CharacterStrokes } from './characters';
+import { CHARACTER_DATA_ROOT, characterChoices, characterShard, characterSource, charactersIn, type CharacterDetail, type CharacterStrokes } from './characters';
 
 function bundled<T>(kind: string, char: string): T | undefined {
     const file = path.join(process.cwd(), 'public', CHARACTER_DATA_ROOT, kind, `${characterShard(char)}.json`);
@@ -19,6 +19,25 @@ describe('bundled character reference', () => {
         expect(thanks.words.every(w => w.traditional.includes('謝') && !w.traditional.includes('谢'))).toBe(true);
         expect(bundled<CharacterDetail>('details', '學')!.character).toBe('學');
         expect(bundled<CharacterDetail>('details', '学')!.character).toBe('学');
+    });
+    it('includes attested readings for exact character and component forms', () => {
+        const restaurant = bundled<CharacterDetail>('details', '餐')!;
+        expect(restaurant.pinyin).toBe('cān');
+        expect(restaurant.components.map(part => [part.character, part.pinyin])).toEqual([['食', 'shí'], ['𣦼', 'cán']]);
+        const hall = bundled<CharacterDetail>('details', '廳')!;
+        expect(hall.pinyin).toBe('tīng');
+        expect(hall.components.map(part => [part.character, part.pinyin])).toEqual([['广', 'yǎn'], ['聽', 'tīng']]);
+        expect(bundled<CharacterDetail>('details', '你')!.components.find(part => part.character === '亻')?.pinyin).toBeUndefined();
+    });
+    it('aligns contextual readings, preserves distinct occurrences and skips ambiguous guesses', () => {
+        expect(characterChoices('餐廳', 'cāntīng')).toEqual([{ character: '餐', pinyin: 'cān' }, { character: '廳', pinyin: 'tīng' }]);
+        expect(characterChoices('銀行', 'yin2 hang2')[1].pinyin).toBe('háng');
+        expect(characterChoices('行，行', 'xíng háng')).toHaveLength(2);
+        expect(characterChoices('行，行', 'xíng xíng')).toHaveLength(1);
+        expect(characterChoices('花安', 'huanan').every(part => !part.pinyin)).toBe(true);
+        expect(characterChoices('銀行', 'yín')[0].pinyin).toBe('');
+        expect(characterChoices('銀行', 'yín háng', [{ character: '銀', pinyin: 'silver' }, { character: '行', pinyin: 'bank' }])[1].pinyin).toBe('háng');
+        expect(characterChoices('銀行', 'yín xíng', [{ character: '銀', pinyin: 'yin2' }, { character: '行', pinyin: 'hang2' }])[1].pinyin).toBe('háng');
     });
     it('covers every starter character with verified explanations and stroke data', () => {
         for (const char of charactersIn(seed.map(e => e.traditional).join(''))) {
@@ -65,6 +84,15 @@ describe('offline reference loading', () => {
         const offline = await import('./characters');
         expect((await offline.loadCharacter('謝'))?.character).toBe('謝');
         expect(fetcher).toHaveBeenCalledTimes(1);
+    });
+    it('can read older cached dictionary details while offline', async () => {
+        const previous = `${CHARACTER_DATA_ROOT}/details/${characterShard('餐')}.json`;
+        vi.stubGlobal('caches', { open: async () => ({
+            match: async (url: string) => url === previous ? new Response(JSON.stringify({ characters: { '餐': { character: '餐', meaning: 'eat' } } })) : undefined,
+        }) });
+        vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Offline')));
+        const lib = await import('./characters');
+        expect((await lib.loadCharacter('餐'))?.meaning).toBe('eat');
     });
     it('allows retry after network failure and handles unavailable entries', async () => {
         const fetcher = vi.fn().mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce(new Response(JSON.stringify({characters:{}})));
